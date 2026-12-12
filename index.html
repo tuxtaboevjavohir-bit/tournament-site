@@ -61,6 +61,20 @@
   .tt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tt svg{flex:0 0 auto}
 
+  /* ===== расписание ===== */
+  .sched{background:rgba(20,24,34,.88);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 16px}
+  .when{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .when .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:26px;
+        background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);flex:0 0 auto}
+  .when .t{color:var(--muted);font-size:13px}
+  .when .v{font-size:22px;font-weight:900;line-height:1.2}
+  .maps-h{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin:14px 0 8px}
+  .maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .map{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .map .n{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:900;color:#111;flex:0 0 auto;
+        background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  .map .m{font-weight:800;word-break:break-word}
+
   /* ===== карточки / форма ===== */
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
   h2{font-size:20px;margin:0 0 12px}
@@ -175,6 +189,18 @@
         <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path fill="#fff" d="M11.6 0h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V6.6a5.7 5.7 0 1 0 4.8 5.6V6.1a7.3 7.3 0 0 0 4.4 1.5V4.6A4.4 4.4 0 0 1 11.6 0Z"/></svg>
         <span id="hostTtText"></span>
       </a>
+    </div>
+  </section>
+
+  <!-- ===== расписание ===== -->
+  <section class="sched hidden" id="schedCard">
+    <div class="when" id="whenRow">
+      <div class="ic">📅</div>
+      <div><div class="t">Начало турнира</div><div class="v" id="whenText"></div></div>
+    </div>
+    <div id="mapsWrap">
+      <div class="maps-h">🗺 Карты</div>
+      <div class="maps" id="mapsList"></div>
     </div>
   </section>
 
@@ -319,9 +345,22 @@ async function load(){
   $("prTotal").innerHTML = tot ? `Общий призовой фонд: <b>${tot.toLocaleString("ru-RU")} ₸</b>` : "";
 
   renderHost(s);
+  renderSched(s);
   renderTeams();
   renderSupport(s);
   if(!$("players").children.length) buildPlayers(+s.team_size || 4);
+}
+
+function renderSched(s){
+  const when = (s.date || "").trim();
+  const maps = String(s.maps || "").split("\n").map(x => x.trim()).filter(Boolean);
+  $("schedCard").classList.toggle("hidden", !when && !maps.length);
+  $("whenRow").classList.toggle("hidden", !when);
+  $("whenText").textContent = when;
+  $("mapsWrap").classList.toggle("hidden", !maps.length);
+  $("whenRow").style.borderBottom = maps.length ? "" : "0";
+  $("whenRow").style.paddingBottom = maps.length ? "" : "0";
+  $("mapsList").innerHTML = maps.map((m,i) => `<div class="map"><div class="n">${i+1}</div><div class="m">${esc(m)}</div></div>`).join("");
 }
 
 function renderHost(s){

@@ -71,6 +71,7 @@ DEFAULT_SETTINGS = {
     "support_telegram": "",
     "whatsapp_checks": "",
     "host_name": "",
+    "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
     "host_tiktok": "",
     "price": "2000",
     "slots": "20",
@@ -145,6 +146,8 @@ def init_db():
         )
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
+        # дата турнира: старое значение без времени заменяем на дату со временем
+        c.execute("UPDATE settings SET value='19 декабря, 21:00' WHERE key='date' AND value IN ('', '19.12.2026')")
         cols = {r["name"] for r in c.execute("PRAGMA table_info(teams)")}
         if "tg_msg_id" not in cols:
             c.execute("ALTER TABLE teams ADD COLUMN tg_msg_id INTEGER")
