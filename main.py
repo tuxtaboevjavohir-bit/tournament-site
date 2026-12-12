@@ -11,6 +11,8 @@
     TELEGRAM_BOT_TOKEN  токен бота от @BotFather (заявки с чеками приходят в Telegram)
     TELEGRAM_CHAT_ID    ваш chat id (бот сам пришлёт его в ответ на /start)
     PUBLIC_URL          адрес сайта; на Railway подставляется сам из RAILWAY_PUBLIC_DOMAIN
+    WHATSAPP_PHONE      ваш номер WhatsApp для уведомлений (через CallMeBot), например +77771234567
+    WHATSAPP_APIKEY     ключ от CallMeBot
 """
 import csv
 import hashlib
@@ -44,6 +46,8 @@ TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TG_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 _domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
 PUBLIC_URL = (os.environ.get("PUBLIC_URL", "").strip() or (f"https://{_domain}" if _domain else "")).rstrip("/")
+WA_PHONE = os.environ.get("WHATSAPP_PHONE", "").strip()
+WA_APIKEY = os.environ.get("WHATSAPP_APIKEY", "").strip()
 TG_SECRET = hmac.new(TG_TOKEN.encode(), b"turnir-webhook", hashlib.sha256).hexdigest()[:48]
 
 MAX_CHECK_BYTES = 8 * 1024 * 1024
@@ -65,6 +69,7 @@ DEFAULT_SETTINGS = {
     "prize_mvp": "12000",
     "support_phone": "",
     "support_telegram": "",
+    "whatsapp_checks": "",
     "price": "2000",
     "slots": "20",
     "team_size": "4",
@@ -240,6 +245,40 @@ def tg_call(method, fields, file=None):
         return None
 
 
+def wa_send(text):
+    """Уведомление в WhatsApp через CallMeBot (только на свой номер). Ошибки не роняют сайт."""
+    if not (WA_PHONE and WA_APIKEY):
+        return
+    q = urllib.parse.urlencode({"phone": WA_PHONE, "text": text[:1500], "apikey": WA_APIKEY})
+    try:
+        with urllib.request.urlopen("https://api.callmebot.com/whatsapp.php?" + q, timeout=25) as r:
+            r.read()
+    except Exception as e:  # noqa: BLE001
+        print("WhatsApp error:", e)
+
+
+def wa_notify_new(code):
+    with db() as c:
+        r = c.execute("SELECT * FROM teams WHERE code=?", (code,)).fetchone()
+        s = get_settings(c)
+        taken = c.execute("SELECT COUNT(*) FROM teams WHERE status IN ('pending','confirmed')").fetchone()[0]
+    if not r:
+        return
+    players = "\n".join(f"{i}. {p['nick']}" for i, p in enumerate(json.loads(r["players"]), 1))
+    link = f"\nПроверить: {PUBLIC_URL}/admin" if PUBLIC_URL else ""
+    wa_send(
+        f"🆕 Новая заявка на турнир\n"
+        f"Команда: {r['team_name']}\nКонтакт: {r['contact']}\n{players}\n"
+        f"Код заявки: {r['code']}\nСумма: {s.get('price', '')} тг. Чек капитан пришлёт в WhatsApp.\n"
+        f"Занято слотов: {taken} из {int_setting(s, 'slots')}{link}"
+    )
+
+
+def notify_new(code):
+    tg_notify_new(code)
+    wa_notify_new(code)
+
+
 def tg_caption(r, s):
     players = json.loads(r["players"])
     lines = [
@@ -296,7 +335,9 @@ def tg_notify_new(code):
             res = tg_call("sendDocument", fields, ("document", path.name, data, "application/octet-stream"))
     if not (res and res.get("ok")):
         fields.pop("caption")
-        res = tg_call("sendMessage", {**fields, "text": tg_caption(r, s) + "\n\n(чек не удалось приложить, смотрите в админке)",
+        note = ("📲 Чек капитан отправит тебе в WhatsApp (сверь по коду заявки)" if not r["check_file"]
+                else "(чек не удалось приложить, смотрите в админке)")
+        res = tg_call("sendMessage", {**fields, "text": tg_caption(r, s) + "\n\n" + note,
                                        "reply_markup": tg_keyboard(r)})
     if res and res.get("ok"):
         with db() as c:
@@ -496,7 +537,7 @@ async def api_register(
     team_name: str = Form(...),
     contact: str = Form(...),
     players: str = Form(...),
-    check: UploadFile = File(...),
+    check: UploadFile | None = File(None),
 ):
     team_name = " ".join(team_name.split())[:40]
     contact = " ".join(contact.split())[:80]
@@ -518,16 +559,18 @@ async def api_register(
         clean.append({"nick": nick, "game_id": gid})
 
     # чек
-    ctype = (check.content_type or "").lower()
-    fname_in = (check.filename or "").lower()
-    if ctype not in ALLOWED_EXT and not fname_in.endswith(".pdf"):
-        raise HTTPException(400, "Чек нужен только в формате PDF (из Kaspi: «Поделиться» → «PDF»)")
-    ext = ".pdf"
-    data = await check.read(MAX_CHECK_BYTES + 1)
-    if len(data) > MAX_CHECK_BYTES:
-        raise HTTPException(400, "Файл чека больше 8 МБ")
-    if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "Это не PDF-файл. Загрузите чек в формате PDF из Kaspi")
+    data = None
+    if check is not None and (check.filename or ""):
+        ctype = (check.content_type or "").lower()
+        fname_in = (check.filename or "").lower()
+        if ctype not in ALLOWED_EXT and not fname_in.endswith(".pdf"):
+            raise HTTPException(400, "Чек нужен только в формате PDF (из Kaspi: «Поделиться» → «PDF»)")
+        ext = ".pdf"
+        data = await check.read(MAX_CHECK_BYTES + 1)
+        if len(data) > MAX_CHECK_BYTES:
+            raise HTTPException(400, "Файл чека больше 8 МБ")
+        if not data.startswith(b"%PDF"):
+            raise HTTPException(400, "Это не PDF-файл. Загрузите чек в формате PDF из Kaspi")
 
     conn = connect()
     try:
@@ -562,8 +605,10 @@ async def api_register(
                 raise HTTPException(409, f"Игрок «{dup[0]}» уже записан в другую команду")
 
         code = secrets.token_hex(4).upper()
-        fname = code + ext
-        (CHECKS_DIR / fname).write_bytes(data)
+        fname = None
+        if data:
+            fname = code + ".pdf"
+            (CHECKS_DIR / fname).write_bytes(data)
         conn.execute(
             "INSERT INTO teams(code, team_name, contact, players, check_file, status, created_at)"
             " VALUES(?,?,?,?,?, 'pending', ?)",
@@ -575,7 +620,7 @@ async def api_register(
         raise
     finally:
         conn.close()
-    background_tasks.add_task(tg_notify_new, code)
+    background_tasks.add_task(notify_new, code)
     return {"code": code}
 
 

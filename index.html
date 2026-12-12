@@ -80,6 +80,11 @@
   .err{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.4);color:#ffb3b5;border-radius:10px;padding:10px 12px;margin-top:12px;display:none}
   .note{color:var(--muted);font-size:13px;margin-top:10px}
   .done{text-align:center}
+  .howto{margin:14px 0 0;padding-left:22px;color:#cfd4e0;line-height:1.55}
+  .howto li{margin:4px 0}
+  .wa{background:#25d366;color:#06210f;flex:1;font-size:17px}
+  .wa:disabled{opacity:.5;cursor:not-allowed}
+  a.wa{display:block;text-decoration:none;text-align:center;border-radius:12px;padding:14px 18px;font-weight:800;margin-top:14px}
   .done .big{font-size:44px}
 
   /* ===== панель ===== */
@@ -175,23 +180,25 @@
         <div style="color:var(--muted)" id="payName"></div>
         <button class="btn ghost" style="margin-top:10px;padding:8px 14px" id="copyBtn">Скопировать номер</button>
       </div>
-      <label class="file" id="fileBox">
-        <input type="file" id="checkFile" accept="application/pdf,.pdf">
-        <div id="fileText">📄 Загрузите чек в формате PDF<br><small>в Kaspi откройте перевод → «Поделиться» → PDF</small></div>
-      </label>
-      <div class="note">Каждый чек проверяется по поступлениям в Kaspi. Заявки с поддельными чеками отклоняются.</div>
+      <ol class="howto">
+        <li>Переведите <b id="howSum">2 000 ₸</b> на Kaspi по номеру выше.</li>
+        <li>В Kaspi откройте перевод → «Поделиться» → <b>PDF</b>.</li>
+        <li>Нажмите кнопку ниже: откроется WhatsApp организатора. Прикрепите PDF-чек и отправьте.</li>
+      </ol>
       <div class="err" id="err2"></div>
       <div class="btns">
         <button class="btn ghost" id="back2">Назад</button>
-        <button class="btn primary" id="submitBtn">Отправить заявку</button>
+        <button class="btn wa" id="submitBtn">📲 Отправить чек в WhatsApp</button>
       </div>
     </div>
   </section>
 
   <section class="card done hidden" id="doneCard">
     <div class="big">✅</div>
-    <h2>Заявка отправлена!</h2>
-    <div style="color:#cfd4e0">Организатор проверит оплату. После подтверждения команда <b id="doneTeam"></b> появится во вкладке «Участники».</div>
+    <h2>Заявка принята!</h2>
+    <div style="color:#cfd4e0">Отправьте PDF-чек в WhatsApp организатору. После проверки оплаты команда <b id="doneTeam"></b> появится во вкладке «Участники».</div>
+    <a class="wa" id="doneWa" href="#" target="_blank" rel="noopener">📲 Открыть WhatsApp и отправить чек</a>
+    <div class="note">Код вашей заявки: <b id="doneCode" style="color:var(--accent)"></b> — он уже есть в сообщении.</div>
   </section>
 
   <!-- ===== панель ===== -->
@@ -277,6 +284,7 @@ async function load(){
 
   $("paySum").textContent = money(s.price);
   $("payPhone").textContent = s.kaspi_phone || "номер скоро появится";
+  $("howSum").textContent = money(s.price).replace(/<[^>]*>/g,"");
   $("payName").textContent = s.kaspi_name ? "Получатель: " + s.kaspi_name : "";
 
   // призы
@@ -376,38 +384,47 @@ $("copyBtn").onclick = async () => {
   catch(e){ $("copyBtn").textContent = num; }
   setTimeout(()=>$("copyBtn").textContent="Скопировать номер", 2000);
 };
-$("checkFile").onchange = () => {
-  const f = $("checkFile").files[0];
-  if(f && !/\.pdf$/i.test(f.name) && f.type !== "application/pdf"){
-    $("checkFile").value = ""; $("fileBox").classList.remove("has");
-    $("fileText").innerHTML = "📄 Загрузите чек в формате PDF<br><small>в Kaspi откройте перевод → «Поделиться» → PDF</small>";
-    return showErr("err2", "Чек нужен только в формате PDF. Фото и скриншоты не принимаются");
-  }
-  if(f){ $("fileBox").classList.add("has"); $("fileText").innerHTML = "✅ " + esc(f.name) + "<br><small>нажмите, чтобы заменить</small>"; showErr("err2",""); }
-};
+function waNumber(){
+  const s = info?.settings || {};
+  let d = String(s.whatsapp_checks || s.support_phone || "").replace(/[^0-9]/g,"");
+  if(d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
+  if(d.length === 10) d = "7" + d;
+  return d;
+}
+function waLink(t, code){
+  const lines = [
+    "Здравствуйте! Отправляю чек об оплате слота на турнир.",
+    "Команда: " + t.team,
+    "Код заявки: " + code,
+    "Игроки: " + t.players.map(p => p.nick).join(", "),
+    "Контакт капитана: " + t.contact,
+  ];
+  return "https://wa.me/" + waNumber() + "?text=" + encodeURIComponent(lines.join("\n"));
+}
+
 $("submitBtn").onclick = async () => {
   showErr("err2","");
   const t = collectTeam();
   if(t.err){ showStep(1); return showErr("err1", t.err); }
-  const f = $("checkFile").files[0];
-  if(!f) return showErr("err2", "Загрузите чек об оплате");
-  if(!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") return showErr("err2", "Чек нужен только в формате PDF");
-  if(f.size > 8*1024*1024) return showErr("err2", "Файл больше 8 МБ");
+  if(!waNumber()) return showErr("err2", "Организатор ещё не указал номер WhatsApp. Напишите во вкладку «Тех поддержка».");
   const fd = new FormData();
   fd.append("team_name", t.team); fd.append("contact", t.contact);
   fd.append("players", JSON.stringify(t.players));
-  fd.append("check", f);
-  const b = $("submitBtn"); b.disabled = true; b.textContent = "Отправляем…";
+  const b = $("submitBtn"); b.disabled = true; b.textContent = "Сохраняем заявку…";
   try{
-    await api("/api/register", {method:"POST", body:fd});
+    const d = await api("/api/register", {method:"POST", body:fd});
+    const url = waLink(t, d.code);
     submitted = true;
     $("formCard").classList.add("hidden");
     $("doneTeam").textContent = t.team;
+    $("doneCode").textContent = d.code;
+    $("doneWa").href = url;
     $("doneCard").classList.remove("hidden");
     $("doneCard").scrollIntoView({behavior:"smooth", block:"center"});
     load();
+    location.href = url;   // сразу открываем WhatsApp; если не открылся — есть кнопка в карточке
   }catch(e){ showErr("err2", e.message); }
-  finally{ b.disabled = false; b.textContent = "Отправить заявку"; }
+  finally{ b.disabled = false; b.textContent = "📲 Отправить чек в WhatsApp"; }
 };
 
 load();

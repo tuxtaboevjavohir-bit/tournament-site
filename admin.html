@@ -123,6 +123,7 @@
         <div class="grid2">
           <div><label>Номер Kaspi</label><input id="f_kaspi_phone" placeholder="+7 777 123 45 67"></div>
           <div><label>Имя получателя</label><input id="f_kaspi_name" placeholder="Жавохир Т."></div>
+          <div><label>WhatsApp для чеков (если пусто — номер из «Тех поддержки»)</label><input id="f_whatsapp_checks" placeholder="+7 777 123 45 67"></div>
         </div>
 
         <h3>Призы, ₸</h3>
@@ -149,7 +150,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ["clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
+const FIELDS = ["whatsapp_checks","clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
 const LAB = {pending:"На проверке", confirmed:"Подтверждена", rejected:"Отклонена"};
 let teams = [], slots = 20, price = 2000, filter = "all";
 
@@ -216,7 +217,7 @@ function render(){
       <div class="pl">${t.players.map((p,i)=>`<div>${i+1}. <b>${esc(p.nick)}</b>${p.game_id?` <span class="sub">ID ${esc(p.game_id)}</span>`:""}${i===0?' <span class="sub">(кап.)</span>':""}</div>`).join("")}</div>
       ${t.note ? `<div class="sub">Комментарий: ${esc(t.note)}</div>` : ""}
       <div class="acts">
-        ${t.has_check ? `<button onclick="viewCheck(${t.id})">🧾 Чек</button>` : ""}
+        ${t.has_check ? `<button onclick="viewCheck(${t.id})">🧾 Чек</button>` : `<span class="sub" style="align-self:center">📲 Чек в WhatsApp · код ${esc(t.code)}</span>`}
         ${t.status!=="confirmed" ? `<button class="yes" onclick="setStatus(${t.id},'confirmed')">✓ Подтвердить</button>` : ""}
         ${t.status!=="rejected" ? `<button class="no" onclick="reject(${t.id})">Отклонить</button>` : ""}
         ${t.status!=="pending" ? `<button onclick="setStatus(${t.id},'pending')">Вернуть на проверку</button>` : ""}
