@@ -6,22 +6,31 @@
     ADMIN_PASSWORD=секрет uvicorn main:app --reload
 
 Переменные окружения:
-    ADMIN_PASSWORD  пароль для /admin (обязательно)
-    DATA_DIR        папка для базы и чеков (на Railway: путь к Volume, например /data)
+    ADMIN_PASSWORD      пароль для /admin (обязательно)
+    DATA_DIR            папка для базы и чеков (на Railway: путь к Volume, например /data)
+    TELEGRAM_BOT_TOKEN  токен бота от @BotFather (заявки с чеками приходят в Telegram)
+    TELEGRAM_CHAT_ID    ваш chat id (бот сам пришлёт его в ответ на /start)
+    PUBLIC_URL          адрес сайта; на Railway подставляется сам из RAILWAY_PUBLIC_DOMAIN
 """
 import csv
 import hashlib
 import hmac
+import html
 import io
 import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
+import urllib.parse
+import urllib.request
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 BASE_DIR = Path(__file__).parent
@@ -30,6 +39,12 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
 CHECKS_DIR = DATA_DIR / "checks"
 DB_PATH = DATA_DIR / "turnir.db"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+
+TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TG_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+PUBLIC_URL = (os.environ.get("PUBLIC_URL", "").strip() or (f"https://{_domain}" if _domain else "")).rstrip("/")
+TG_SECRET = hmac.new(TG_TOKEN.encode(), b"turnir-webhook", hashlib.sha256).hexdigest()[:48]
 
 MAX_CHECK_BYTES = 8 * 1024 * 1024
 ALLOWED_EXT = {
@@ -101,6 +116,9 @@ def init_db():
         )
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(teams)")}
+        if "tg_msg_id" not in cols:
+            c.execute("ALTER TABLE teams ADD COLUMN tg_msg_id INTEGER")
 
 
 init_db()
@@ -153,6 +171,236 @@ def require_admin(request: Request):
         raise HTTPException(401, "Нужен вход в админку")
 
 
+# ---------- Telegram-бот ----------
+
+STATUS_TG = {
+    "pending": "⏳ На проверке",
+    "confirmed": "✅ Подтверждена",
+    "rejected": "❌ Фейк / отклонена",
+}
+
+
+def tg_call(method, fields, file=None):
+    """Запрос к Telegram API. file = (поле, имя файла, байты, тип). Ошибки не роняют сайт."""
+    if not TG_TOKEN:
+        return None
+    url = f"https://api.telegram.org/bot{TG_TOKEN}/{method}"
+    try:
+        if file:
+            boundary = uuid.uuid4().hex
+            body = io.BytesIO()
+            for k, v in fields.items():
+                body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n'.encode())
+                body.write(str(v).encode() + b"\r\n")
+            name, fname, data, ctype = file
+            body.write(
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{fname}"\r\n'
+                f"Content-Type: {ctype}\r\n\r\n".encode()
+            )
+            body.write(data + f"\r\n--{boundary}--\r\n".encode())
+            req = urllib.request.Request(url, data=body.getvalue(),
+                                         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        else:
+            req = urllib.request.Request(url, data=json.dumps(fields).encode(),
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read())
+    except Exception as e:  # noqa: BLE001
+        print("Telegram error:", method, e)
+        return None
+
+
+def tg_caption(r, s):
+    players = json.loads(r["players"])
+    lines = [
+        f"🆕 <b>Заявка {html.escape(r['code'])}</b>",
+        f"Команда: <b>{html.escape(r['team_name'])}</b>",
+        f"Контакт: {html.escape(r['contact'])}",
+        "Игроки:",
+    ]
+    for i, p in enumerate(players, 1):
+        gid = f" (ID {html.escape(p['game_id'])})" if p.get("game_id") else ""
+        lines.append(f"{i}. {html.escape(p['nick'])}{gid}")
+    lines.append(f"Сумма: {html.escape(s.get('price', ''))} ₸ на Kaspi")
+    lines.append("")
+    lines.append(f"Статус: <b>{STATUS_TG.get(r['status'], r['status'])}</b>")
+    if r["note"]:
+        lines.append(f"Комментарий: {html.escape(r['note'])}")
+    return "\n".join(lines)[:1024]
+
+
+def tg_keyboard(r):
+    tid = r["id"]
+    if r["status"] == "pending":
+        rows = [[{"text": "✅ Подтвердить", "callback_data": f"ok:{tid}"},
+                 {"text": "❌ Фейк", "callback_data": f"fake:{tid}"}]]
+    else:
+        rows = [[{"text": "↩️ Вернуть на проверку", "callback_data": f"back:{tid}"}]]
+    return {"inline_keyboard": rows}
+
+
+def tg_notify_new(code):
+    """Отправить новую заявку с чеком в Telegram."""
+    if not (TG_TOKEN and TG_CHAT_ID):
+        return
+    with db() as c:
+        r = c.execute("SELECT * FROM teams WHERE code=?", (code,)).fetchone()
+        s = get_settings(c)
+    if not r:
+        return
+    fields = {
+        "chat_id": TG_CHAT_ID,
+        "caption": tg_caption(r, s),
+        "parse_mode": "HTML",
+        "reply_markup": json.dumps(tg_keyboard(r)),
+    }
+    path = CHECKS_DIR / (r["check_file"] or "")
+    res = None
+    if r["check_file"] and path.exists():
+        data = path.read_bytes()
+        ext = path.suffix.lower()
+        if ext in (".jpg", ".png", ".webp"):
+            ctype = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[ext]
+            res = tg_call("sendPhoto", fields, ("photo", path.name, data, ctype))
+        if not (res and res.get("ok")):
+            res = tg_call("sendDocument", fields, ("document", path.name, data, "application/octet-stream"))
+    if not (res and res.get("ok")):
+        fields.pop("caption")
+        res = tg_call("sendMessage", {**fields, "text": tg_caption(r, s) + "\n\n(чек не удалось приложить, смотрите в админке)",
+                                       "reply_markup": tg_keyboard(r)})
+    if res and res.get("ok"):
+        with db() as c:
+            c.execute("UPDATE teams SET tg_msg_id=? WHERE id=?", (res["result"]["message_id"], r["id"]))
+
+
+def tg_refresh(tid):
+    """Обновить сообщение в Telegram после смены статуса (в т.ч. из админки)."""
+    if not (TG_TOKEN and TG_CHAT_ID):
+        return
+    with db() as c:
+        r = c.execute("SELECT * FROM teams WHERE id=?", (tid,)).fetchone()
+        s = get_settings(c)
+    if not r or not r["tg_msg_id"]:
+        return
+    base = {"chat_id": TG_CHAT_ID, "message_id": r["tg_msg_id"], "parse_mode": "HTML",
+            "reply_markup": tg_keyboard(r)}
+    res = tg_call("editMessageCaption", {**base, "caption": tg_caption(r, s)})
+    if not (res and res.get("ok")):
+        tg_call("editMessageText", {**base, "text": tg_caption(r, s)})
+
+
+def tg_setup_webhook():
+    if not TG_TOKEN:
+        return
+    if not PUBLIC_URL:
+        print("Telegram: не задан PUBLIC_URL, вебхук не установлен")
+        return
+    res = tg_call("setWebhook", {
+        "url": PUBLIC_URL + "/tg/webhook",
+        "secret_token": TG_SECRET,
+        "allowed_updates": ["message", "callback_query"],
+    })
+    print("Telegram setWebhook:", res)
+
+
+@app.on_event("startup")
+def on_startup():
+    threading.Thread(target=tg_setup_webhook, daemon=True).start()
+
+
+def change_status(tid, status, note=None):
+    """Сменить статус заявки. Проверяет лимит слотов. Ошибка = HTTPException."""
+    if status not in ("pending", "confirmed", "rejected"):
+        raise HTTPException(400, "Неверный статус")
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        r = conn.execute("SELECT status, note FROM teams WHERE id=?", (tid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "Нет такой заявки")
+        if status in ACTIVE and r["status"] not in ACTIVE:
+            slots = int_setting(get_settings(conn), "slots")
+            taken = conn.execute(
+                "SELECT COUNT(*) FROM teams WHERE status IN ('pending','confirmed')"
+            ).fetchone()[0]
+            if taken >= slots:
+                raise HTTPException(409, "Свободных слотов нет. Сначала освободите слот или увеличьте их число")
+        new_note = r["note"] if note is None else str(note)[:200]
+        conn.execute("UPDATE teams SET status=?, note=? WHERE id=?", (status, new_note, tid))
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
+def handle_tg_update(upd):
+    msg = upd.get("message")
+    if msg:
+        chat = str(msg.get("chat", {}).get("id", ""))
+        text = (msg.get("text") or "").strip()
+        if chat != TG_CHAT_ID:
+            tg_call("sendMessage", {
+                "chat_id": chat, "parse_mode": "HTML",
+                "text": f"Ваш chat id: <code>{html.escape(chat)}</code>\n\n"
+                        "Если вы организатор, впишите это число в переменную "
+                        "<b>TELEGRAM_CHAT_ID</b> на Railway. После перезапуска заявки будут приходить сюда.",
+            })
+        elif text.startswith("/stat") or text.startswith("/start"):
+            with db() as c:
+                s = get_settings(c)
+                cnt = {k: c.execute("SELECT COUNT(*) FROM teams WHERE status=?", (k,)).fetchone()[0]
+                       for k in ("pending", "confirmed", "rejected")}
+            slots = int_setting(s, "slots")
+            free = max(0, slots - cnt["pending"] - cnt["confirmed"])
+            tg_call("sendMessage", {
+                "chat_id": chat, "parse_mode": "HTML",
+                "text": f"🏆 <b>{html.escape(s.get('title', 'Турнир'))}</b>\n"
+                        f"Свободно: {free} / {slots}\n"
+                        f"⏳ На проверке: {cnt['pending']}\n✅ Подтверждено: {cnt['confirmed']}\n"
+                        f"❌ Отклонено: {cnt['rejected']}\n"
+                        f"Собрано: {cnt['confirmed'] * int_setting(s, 'price')} ₸\n\n"
+                        "Новые заявки с чеками будут приходить сюда. /stat — эта сводка.",
+            })
+        return
+
+    cq = upd.get("callback_query")
+    if not cq:
+        return
+    chat = str(((cq.get("message") or {}).get("chat") or {}).get("id", ""))
+    if chat != TG_CHAT_ID:
+        tg_call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": "Нет доступа"})
+        return
+    try:
+        action, tid = cq.get("data", "").split(":")
+        tid = int(tid)
+    except ValueError:
+        return
+    target = {"ok": ("confirmed", ""), "fake": ("rejected", "Чек не прошёл проверку"),
+              "back": ("pending", "")}.get(action)
+    if not target:
+        return
+    try:
+        change_status(tid, target[0], target[1])
+    except HTTPException as e:
+        tg_call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": str(e.detail)[:190], "show_alert": True})
+        return
+    tg_call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": STATUS_TG[target[0]]})
+    tg_refresh(tid)
+
+
+@app.post("/tg/webhook")
+async def tg_webhook(request: Request):
+    if not TG_TOKEN or not hmac.compare_digest(
+        request.headers.get("X-Telegram-Bot-Api-Secret-Token", ""), TG_SECRET
+    ):
+        raise HTTPException(403, "forbidden")
+    upd = await request.json()
+    await run_in_threadpool(handle_tg_update, upd)
+    return {"ok": True}
+
+
 # ---------- страницы ----------
 
 @app.get("/")
@@ -189,6 +437,7 @@ def api_info():
 
 @app.post("/api/register")
 async def api_register(
+    background_tasks: BackgroundTasks,
     team_name: str = Form(...),
     contact: str = Form(...),
     players: str = Form(...),
@@ -270,6 +519,7 @@ async def api_register(
         raise
     finally:
         conn.close()
+    background_tasks.add_task(tg_notify_new, code)
     return {"code": code}
 
 
@@ -316,37 +566,19 @@ def admin_teams(request: Request):
     with db() as c:
         rows = c.execute("SELECT * FROM teams ORDER BY created_at DESC").fetchall()
         s = get_settings(c)
-    return {"teams": [team_row(r, admin=True) for r in rows], "slots": int_setting(s, "slots")}
+    return {
+        "teams": [team_row(r, admin=True) for r in rows],
+        "slots": int_setting(s, "slots"),
+        "tg": "ok" if (TG_TOKEN and TG_CHAT_ID) else ("no_chat" if TG_TOKEN else "off"),
+    }
 
 
 @app.post("/api/admin/teams/{tid}/status")
-async def admin_set_status(tid: int, request: Request):
+async def admin_set_status(tid: int, request: Request, background_tasks: BackgroundTasks):
     require_admin(request)
     body = await request.json()
-    status = body.get("status")
-    if status not in ("pending", "confirmed", "rejected"):
-        raise HTTPException(400, "Неверный статус")
-    note = str(body.get("note", ""))[:200]
-    conn = connect()
-    try:
-        conn.execute("BEGIN IMMEDIATE")
-        r = conn.execute("SELECT status FROM teams WHERE id=?", (tid,)).fetchone()
-        if not r:
-            raise HTTPException(404, "Нет такой заявки")
-        if status in ACTIVE and r["status"] not in ACTIVE:
-            slots = int_setting(get_settings(conn), "slots")
-            taken = conn.execute(
-                "SELECT COUNT(*) FROM teams WHERE status IN ('pending','confirmed')"
-            ).fetchone()[0]
-            if taken >= slots:
-                raise HTTPException(409, "Свободных слотов нет. Сначала освободите слот или увеличьте их число")
-        conn.execute("UPDATE teams SET status=?, note=? WHERE id=?", (status, note, tid))
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.close()
+    change_status(tid, body.get("status"), str(body.get("note", ""))[:200])
+    background_tasks.add_task(tg_refresh, tid)
     return {"ok": True}
 
 
