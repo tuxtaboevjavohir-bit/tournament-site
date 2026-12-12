@@ -111,6 +111,15 @@ def init_db():
         c.executescript(
             """
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS support (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                contact TEXT NOT NULL,
+                message TEXT NOT NULL,
+                team_code TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'open',
+                created_at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS teams (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 code TEXT UNIQUE NOT NULL,
@@ -554,6 +563,84 @@ def api_team(code: str):
     d["code"] = r["code"]
     d["note"] = r["note"] or ""
     return d
+
+
+# ---------- поддержка ----------
+
+_support_hits = {}
+
+
+def tg_notify_support(sid):
+    if not (TG_TOKEN and TG_CHAT_ID):
+        return
+    with db() as c:
+        r = c.execute("SELECT * FROM support WHERE id=?", (sid,)).fetchone()
+    if not r:
+        return
+    code = f"\nКод заявки: {html.escape(r['team_code'])}" if r["team_code"] else ""
+    tg_call("sendMessage", {
+        "chat_id": TG_CHAT_ID, "parse_mode": "HTML",
+        "text": f"🆘 <b>Поддержка #{r['id']}</b>\n"
+                f"От: {html.escape(r['name'])}\nКонтакт: {html.escape(r['contact'])}{code}\n\n"
+                f"{html.escape(r['message'])}"[:4000],
+    })
+
+
+@app.post("/api/support")
+async def api_support(request: Request, background_tasks: BackgroundTasks):
+    body = await request.json()
+    name = " ".join(str(body.get("name", "")).split())[:60]
+    contact = " ".join(str(body.get("contact", "")).split())[:80]
+    message = str(body.get("message", "")).strip()[:1500]
+    team_code = str(body.get("team_code", "")).strip().upper()[:12]
+    if len(name) < 2:
+        raise HTTPException(400, "Укажите имя или ник")
+    if len(contact) < 5:
+        raise HTTPException(400, "Укажите WhatsApp или Telegram, чтобы мы могли ответить")
+    if len(message) < 5:
+        raise HTTPException(400, "Напишите сообщение")
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+    now = time.time()
+    hits = [t for t in _support_hits.get(ip, []) if now - t < 600]
+    if len(hits) >= 5:
+        raise HTTPException(429, "Слишком много сообщений. Попробуйте через 10 минут")
+    _support_hits[ip] = hits + [now]
+    with db() as c:
+        cur = c.execute(
+            "INSERT INTO support(name, contact, message, team_code, created_at) VALUES(?,?,?,?,?)",
+            (name, contact, message, team_code, int(now)),
+        )
+        sid = cur.lastrowid
+    background_tasks.add_task(tg_notify_support, sid)
+    return {"ok": True, "id": sid}
+
+
+@app.get("/api/admin/support")
+def admin_support(request: Request):
+    require_admin(request)
+    with db() as c:
+        rows = c.execute("SELECT * FROM support ORDER BY status='closed', created_at DESC").fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/api/admin/support/{sid}/status")
+async def admin_support_status(sid: int, request: Request):
+    require_admin(request)
+    body = await request.json()
+    st = body.get("status")
+    if st not in ("open", "closed"):
+        raise HTTPException(400, "Неверный статус")
+    with db() as c:
+        c.execute("UPDATE support SET status=? WHERE id=?", (st, sid))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/support/{sid}")
+def admin_support_delete(sid: int, request: Request):
+    require_admin(request)
+    with db() as c:
+        c.execute("DELETE FROM support WHERE id=?", (sid,))
+    return {"ok": True}
 
 
 # ---------- админ API ----------

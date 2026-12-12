@@ -22,7 +22,9 @@
   input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px;font:inherit}
   textarea{min-height:120px}
   label{display:block;color:var(--muted);font-size:13px;margin:10px 0 4px}
-  .tabs{display:flex;gap:6px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  a{color:var(--accent)}
+  .tabs button.on .badge{background:#111;color:var(--accent)}
   .tabs button.on{background:var(--accent);color:#111;border-color:var(--accent)}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .stats div{background:var(--card2);border-radius:10px;padding:10px;text-align:center}
@@ -71,6 +73,7 @@
       <h1>🏆 Админка турнира</h1>
       <div class="tabs">
         <button class="on" data-tab="teams">Заявки</button>
+        <button data-tab="support">Поддержка <span id="supBadge" class="badge b-pending hidden"></span></button>
         <button data-tab="settings">Настройки</button>
         <a class="btn" href="/" target="_blank">Сайт ↗</a>
         <button id="logoutBtn">Выйти</button>
@@ -94,6 +97,16 @@
         <a class="btn" href="/api/admin/export.csv" style="margin-left:auto">⬇ Скачать список (Excel)</a>
       </div>
       <div id="list"></div>
+    </div>
+
+    <!-- поддержка -->
+    <div id="tab-support" class="hidden">
+      <div class="filters">
+        <button data-sf="open" class="on">Открытые</button>
+        <button data-sf="closed">Решённые</button>
+        <button data-sf="all">Все</button>
+      </div>
+      <div id="supList"></div>
     </div>
 
     <!-- настройки -->
@@ -157,8 +170,7 @@ $("logoutBtn").onclick = async () => { await api("/api/admin/logout",{method:"PO
 
 document.querySelectorAll(".tabs [data-tab]").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs [data-tab]").forEach(x=>x.classList.toggle("on", x===b));
-  $("tab-teams").classList.toggle("hidden", b.dataset.tab!=="teams");
-  $("tab-settings").classList.toggle("hidden", b.dataset.tab!=="settings");
+  ["teams","support","settings"].forEach(t => $("tab-"+t).classList.toggle("hidden", b.dataset.tab!==t));
 });
 document.querySelectorAll(".filters [data-f]").forEach(b => b.onclick = () => {
   filter = b.dataset.f;
@@ -251,6 +263,51 @@ function closeModal(){ $("modal").classList.add("hidden"); $("modalBox").innerHT
 function alertBox(text){ openModal(`<div>${esc(text)}</div><div class="acts"><button onclick="closeModal()">Ок</button></div>`); }
 $("modal").onclick = e => { if(e.target.id==="modal") closeModal(); };
 
+let sup = [], supFilter = "open";
+document.querySelectorAll(".filters [data-sf]").forEach(b => b.onclick = () => {
+  supFilter = b.dataset.sf;
+  document.querySelectorAll(".filters [data-sf]").forEach(x=>x.classList.toggle("on", x===b));
+  renderSupport();
+});
+async function loadSupport(){
+  sup = (await api("/api/admin/support")).items;
+  const open = sup.filter(x=>x.status==="open").length;
+  $("supBadge").textContent = open; $("supBadge").classList.toggle("hidden", !open);
+  renderSupport();
+}
+function contactLink(c){
+  const t = String(c||"").trim();
+  const digits = t.replace(/[^0-9]/g,"");
+  if(/^@?[A-Za-z][A-Za-z0-9_]{3,}$/.test(t)) return `<a href="https://t.me/${encodeURIComponent(t.replace("@",""))}" target="_blank">${esc(t)} (Telegram)</a>`;
+  if(digits.length >= 10){ const n = digits.length===11 && digits[0]==="8" ? "7"+digits.slice(1) : digits;
+    return `<a href="https://wa.me/${n}" target="_blank">${esc(t)} (WhatsApp)</a>`; }
+  return esc(t);
+}
+function renderSupport(){
+  const list = sup.filter(x => supFilter==="all" || x.status===supFilter);
+  $("supList").innerHTML = list.length ? list.map(x => `
+    <div class="team">
+      <div class="hd">
+        <div><div class="nm">№${x.id} · ${esc(x.name)}</div>
+          <div class="sub">${dt(x.created_at)} · ${contactLink(x.contact)}${x.team_code?` · код заявки ${esc(x.team_code)}`:""}</div></div>
+        <div><span class="badge ${x.status==="open"?"b-pending":"b-confirmed"}">${x.status==="open"?"Открыто":"Решено"}</span></div>
+      </div>
+      <div style="white-space:pre-wrap;margin:10px 0">${esc(x.message)}</div>
+      <div class="acts">
+        ${x.status==="open" ? `<button class="yes" onclick="supStatus(${x.id},'closed')">✓ Решено</button>` : `<button onclick="supStatus(${x.id},'open')">Открыть снова</button>`}
+        <button class="no" onclick="supDel(${x.id})">Удалить</button>
+      </div>
+    </div>`).join("") : '<div class="card sub" style="text-align:center">Сообщений нет</div>';
+}
+async function supStatus(id, status){
+  try{ await api(`/api/admin/support/${id}/status`,{method:"POST",json:{status}}); await loadSupport(); }catch(e){ alertBox(e.message); }
+}
+function supDel(id){
+  openModal(`<h3 style="margin-top:0">Удалить сообщение №${id}?</h3>
+    <div class="acts"><button class="no" id="sdOk">Удалить</button><button onclick="closeModal()">Отмена</button></div>`);
+  $("sdOk").onclick = async () => { closeModal(); try{ await api(`/api/admin/support/${id}`,{method:"DELETE"}); await loadSupport(); }catch(e){ alertBox(e.message); } };
+}
+
 async function loadSettings(){
   const s = await api("/api/admin/settings");
   FIELDS.forEach(k => { if($("f_"+k)) $("f_"+k).value = s[k] ?? ""; });
@@ -263,11 +320,11 @@ $("saveBtn").onclick = async () => {
 };
 
 async function start(){
-  try{ await loadSettings(); await loadTeams(); showApp(); }
+  try{ await loadSettings(); await loadTeams(); await loadSupport(); showApp(); }
   catch(e){ if(e.message!=="Нужен вход"){ showLogin(); msg("loginMsg", e.message, false); } }
 }
 start();
-setInterval(()=>{ if(!$("appView").classList.contains("hidden") && $("modal").classList.contains("hidden")) loadTeams().catch(()=>{}); }, 15000);
+setInterval(()=>{ if(!$("appView").classList.contains("hidden") && $("modal").classList.contains("hidden")) { loadTeams().catch(()=>{}); loadSupport().catch(()=>{}); } }, 15000);
 </script>
 </body>
 </html>
