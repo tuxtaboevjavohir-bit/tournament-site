@@ -96,6 +96,16 @@ def db():
         conn.close()
 
 
+def free_slot_no(c):
+    """Наименьший свободный номер слота среди подтверждённых команд (1, 2, 3…)."""
+    used = {r[0] for r in c.execute(
+        "SELECT slot_no FROM teams WHERE status='confirmed' AND slot_no IS NOT NULL")}
+    n = 1
+    while n in used:
+        n += 1
+    return n
+
+
 def init_db():
     with db() as c:
         c.executescript(
@@ -119,6 +129,13 @@ def init_db():
         cols = {r["name"] for r in c.execute("PRAGMA table_info(teams)")}
         if "tg_msg_id" not in cols:
             c.execute("ALTER TABLE teams ADD COLUMN tg_msg_id INTEGER")
+        if "slot_no" not in cols:
+            c.execute("ALTER TABLE teams ADD COLUMN slot_no INTEGER")
+        # номер слота есть только у подтверждённых команд
+        c.execute("UPDATE teams SET slot_no=NULL WHERE status!='confirmed'")
+        for r in c.execute("SELECT id FROM teams WHERE status='confirmed' AND slot_no IS NULL"
+                           " ORDER BY created_at").fetchall():
+            c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
 
 
 init_db()
@@ -140,6 +157,7 @@ def team_row(r, admin=False):
         "team_name": r["team_name"],
         "players": json.loads(r["players"]),
         "status": r["status"],
+        "slot": r["slot_no"],
         "created_at": r["created_at"],
     }
     if admin:
@@ -213,7 +231,7 @@ def tg_call(method, fields, file=None):
 def tg_caption(r, s):
     players = json.loads(r["players"])
     lines = [
-        f"🆕 <b>Заявка {html.escape(r['code'])}</b>",
+        f"🆕 <b>Заявка {html.escape(r['code'])}</b>" + (f" · слот №{r['slot_no']}" if r["slot_no"] else ""),
         f"Команда: <b>{html.escape(r['team_name'])}</b>",
         f"Контакт: {html.escape(r['contact'])}",
         "Игроки:",
@@ -327,6 +345,10 @@ def change_status(tid, status, note=None):
                 raise HTTPException(409, "Свободных слотов нет. Сначала освободите слот или увеличьте их число")
         new_note = r["note"] if note is None else str(note)[:200]
         conn.execute("UPDATE teams SET status=?, note=? WHERE id=?", (status, new_note, tid))
+        if status == "confirmed" and r["status"] != "confirmed":
+            conn.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(conn), tid))
+        elif status != "confirmed":
+            conn.execute("UPDATE teams SET slot_no=NULL WHERE id=?", (tid,))
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
@@ -420,18 +442,17 @@ def api_info():
     with db() as c:
         s = get_settings(c)
         rows = c.execute(
-            "SELECT * FROM teams WHERE status='confirmed' ORDER BY created_at"
+            "SELECT * FROM teams WHERE status='confirmed' ORDER BY slot_no, created_at"
         ).fetchall()
-        pending = c.execute("SELECT COUNT(*) FROM teams WHERE status='pending'").fetchone()[0]
+        taken = c.execute("SELECT COUNT(*) FROM teams WHERE status IN ('pending','confirmed')").fetchone()[0]
     slots = int_setting(s, "slots")
-    taken = len(rows) + pending
+    # публично: только подтверждённые команды, без статусов и контактов
     return {
         "settings": {k: s.get(k, "") for k in DEFAULT_SETTINGS},
         "slots": slots,
-        "confirmed": len(rows),
-        "pending": pending,
         "free": max(0, slots - taken),
-        "teams": [team_row(r) for r in rows],
+        "teams": [{"slot": r["slot_no"], "team_name": r["team_name"],
+                   "players": [p["nick"] for p in json.loads(r["players"])]} for r in rows],
     }
 
 
@@ -666,11 +687,11 @@ async def admin_put_settings(request: Request):
 def admin_export(request: Request):
     require_admin(request)
     with db() as c:
-        rows = c.execute("SELECT * FROM teams ORDER BY created_at").fetchall()
+        rows = c.execute("SELECT * FROM teams ORDER BY slot_no IS NULL, slot_no, created_at").fetchall()
     buf = io.StringIO()
     buf.write("﻿")
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["№", "Код", "Команда", "Контакт", "Статус", "Игроки", "Дата"])
+    w.writerow(["Слот", "Код", "Команда", "Контакт", "Статус", "Игроки", "Дата"])
     labels = {"pending": "На проверке", "confirmed": "Подтверждена", "rejected": "Отклонена"}
     for i, r in enumerate(rows, 1):
         pl = ", ".join(
@@ -678,7 +699,7 @@ def admin_export(request: Request):
             for p in json.loads(r["players"])
         )
         w.writerow([
-            i, r["code"], r["team_name"], r["contact"], labels.get(r["status"], r["status"]),
+            r["slot_no"] or "—", r["code"], r["team_name"], r["contact"], labels.get(r["status"], r["status"]),
             pl, time.strftime("%d.%m.%Y %H:%M", time.gmtime(r["created_at"] + TZ_OFFSET)),
         ])
     return StreamingResponse(

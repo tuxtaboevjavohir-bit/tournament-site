@@ -63,6 +63,19 @@
   .team b{display:block}
   .team small{color:var(--muted)}
   .empty{color:var(--muted);text-align:center;padding:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+  .slot{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:84px}
+  .slot .top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+  .slot .no{font-weight:800;color:var(--accent);font-size:13px;white-space:nowrap}
+  .slot .nm{font-weight:700;word-break:break-word}
+  .slot small{color:var(--muted);display:block;word-break:break-word;line-height:1.35;margin-top:2px}
+  .slot.free{border-style:dashed;background:transparent;color:var(--muted);display:flex;flex-direction:column;justify-content:center;min-height:60px;font-size:14px}
+  .slot.free .no{color:var(--muted)}
+  .slot.taken{border-color:rgba(245,197,24,.3)}
+  .slot.mine{outline:2px solid var(--accent)}
+  .bdg{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;white-space:nowrap}
+  .bdg.confirmed{background:rgba(46,204,113,.15);color:var(--ok)}
+  .bdg.pending{background:rgba(245,166,35,.15);color:var(--warn)}
   .status{border-radius:12px;padding:14px;margin-top:10px}
   .st-pending{background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4)}
   .st-confirmed{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.4)}
@@ -86,12 +99,7 @@
   <!-- слоты -->
   <div class="card">
     <div class="slots-top"><span>Свободно слотов</span><b id="free">–</b></div>
-    <div class="bar"><i class="c" id="barC"></i><i class="p" id="barP"></i></div>
-    <div class="legend">
-      <span><i style="background:var(--accent)"></i>Подтверждено: <span id="lc">0</span></span>
-      <span><i style="background:#5b6380"></i>На проверке: <span id="lp">0</span></span>
-      <span>Всего: <span id="lt">0</span></span>
-    </div>
+    <div class="bar"><i class="c" id="barC"></i></div>
     <div style="margin-top:16px">
       <button class="primary" id="openBtn">Занять слот</button>
     </div>
@@ -139,8 +147,8 @@
 
   <!-- команды -->
   <div class="card">
-    <h2>Участники</h2>
-    <div id="teams"><div class="empty">Пока никого. Будь первым!</div></div>
+    <h2>Слоты и команды</h2>
+    <div id="teams" class="grid"></div>
   </div>
 
   <!-- правила -->
@@ -189,9 +197,7 @@ async function load(){
   $("meta").innerHTML = meta.map(m=>`<div><span>${esc(m[0])}</span><b>${esc(m[1])}</b></div>`).join("");
 
   $("free").textContent = info.free + " / " + info.slots;
-  $("barC").style.width = (info.confirmed/info.slots*100)+"%";
-  $("barP").style.width = (info.pending/info.slots*100)+"%";
-  $("lc").textContent = info.confirmed; $("lp").textContent = info.pending; $("lt").textContent = info.slots;
+  $("barC").style.width = ((info.slots-info.free)/info.slots*100)+"%";
 
   const btn = $("openBtn");
   if(s.open !== "1"){ btn.disabled = true; btn.textContent = "Регистрация закрыта"; }
@@ -202,11 +208,7 @@ async function load(){
   $("payPhone").textContent = s.kaspi_phone || "номер не указан";
   $("payName").textContent = s.kaspi_name ? "Получатель: " + s.kaspi_name : "";
 
-  $("teams").innerHTML = info.teams.length ? info.teams.map((t,i)=>`
-    <div class="team"><div class="n">${i+1}</div><div>
-      <b>${esc(t.team_name)}</b>
-      <small>${t.players.map(p=>esc(p.nick)).join(" · ")}</small>
-    </div></div>`).join("") : '<div class="empty">Пока никого. Будь первым!</div>';
+  renderSlots();
 
   if(s.rules){ $("rulesCard").classList.remove("hidden"); $("rules").textContent = s.rules; }
   else $("rulesCard").classList.add("hidden");
@@ -214,6 +216,27 @@ async function load(){
   $("footer").innerHTML = s.organizer_contact ? "Организатор: " + esc(s.organizer_contact) : "";
 
   if(!$("players").children.length) buildPlayers(+s.team_size || 4);
+}
+
+let myTeam = null;
+
+function slotCard(n, t){
+  const mine = myTeam && myTeam.status === "confirmed" && myTeam.slot === t.slot && myTeam.team_name === t.team_name;
+  return `<div class="slot taken${mine?" mine":""}">
+    <div class="top"><span class="no">№${n}</span>${mine?'<span style="color:var(--accent);font-size:12px;font-weight:700">вы</span>':""}</div>
+    <div class="nm">${esc(t.team_name)}</div>
+    <small>${t.players.map(esc).join(" · ")}</small></div>`;
+}
+
+function renderSlots(){
+  const bySlot = {}, extra = [];
+  info.teams.forEach(t => { if(t.slot && t.slot <= info.slots && !bySlot[t.slot]) bySlot[t.slot] = t; else extra.push(t); });
+  let h = "";
+  for(let n=1; n<=info.slots; n++){
+    h += bySlot[n] ? slotCard(n, bySlot[n]) : `<div class="slot free"><span class="no">№${n}</span><span>Свободно</span></div>`;
+  }
+  extra.forEach(t => h += slotCard(t.slot || "—", t));
+  $("teams").innerHTML = h;
 }
 
 function buildPlayers(n){
@@ -303,8 +326,8 @@ $("submitBtn").onclick = async () => {
 };
 
 const LABELS = {
-  pending: ["⏳ На проверке", "Организатор проверяет оплату. Слот за вами закреплён."],
-  confirmed: ["✅ Подтверждена", "Оплата подтверждена, команда в турнире!"],
+  pending: ["⏳ На проверке", "Организатор проверяет оплату. После подтверждения ваша команда появится в сетке слотов."],
+  confirmed: ["✅ Подтверждена", "Оплата подтверждена, команда в турнире и видна в сетке слотов!"],
   rejected: ["❌ Отклонена", "Оплата не подтверждена. Если вы точно оплатили, свяжитесь с организатором."],
 };
 
@@ -313,10 +336,12 @@ async function showStatus(code, fresh){
   try{
     const t = await api("/api/team/" + encodeURIComponent(code));
     const [lab, txt] = LABELS[t.status] || [t.status, ""];
+    myTeam = t; if(info) renderSlots();
     card.innerHTML = `
       <h2>${fresh ? "Заявка отправлена!" : "Ваша заявка"}</h2>
       <div style="color:var(--muted)">Код заявки (сохраните его):</div>
       <div class="code">${esc(t.code)}</div>
+      ${t.status==="confirmed" && t.slot ? `<div style="margin-top:6px">Ваш слот: <b style="color:var(--accent)">№${t.slot}</b></div>` : ""}
       <div class="status st-${esc(t.status)}"><b>${lab}</b><br>${esc(txt)}${t.note ? "<br><i>"+esc(t.note)+"</i>" : ""}</div>
       <div style="margin-top:12px"><b>${esc(t.team_name)}</b><br>
       <small style="color:var(--muted)">${t.players.map(p=>esc(p.nick)).join(" · ")}</small></div>`;
@@ -336,7 +361,10 @@ load().then(()=>{
   const q = new URLSearchParams(location.search).get("team");
   let saved = null; try { saved = localStorage.getItem("turnir_code"); } catch(e){}
   if(q) showStatus(q);
-  else if(saved) $("lookupCode").value = saved;
+  else if(saved){
+    $("lookupCode").value = saved;
+    api("/api/team/" + encodeURIComponent(saved)).then(t => { myTeam = t; renderSlots(); }).catch(()=>{});
+  }
 });
 setInterval(()=>{ if(step===1 && $("formCard").classList.contains("hidden")) load(); }, 20000);
 </script>

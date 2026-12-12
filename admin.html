@@ -188,7 +188,7 @@ function render(){
   $("list").innerHTML = list.length ? list.map(t => `
     <div class="team">
       <div class="hd">
-        <div><div class="nm">${esc(t.team_name)}</div>
+        <div><div class="nm">${t.slot ? `<span style="color:var(--accent)">Слот ${t.slot}</span> · ` : ""}${esc(t.team_name)}</div>
           <div class="sub">Код ${esc(t.code)} · ${dt(t.created_at)} · ${esc(t.contact)}</div></div>
         <div><span class="badge b-${t.status}">${LAB[t.status]}</span></div>
       </div>
