@@ -70,6 +70,8 @@ DEFAULT_SETTINGS = {
     "support_phone": "",
     "support_telegram": "",
     "whatsapp_checks": "",
+    "host_name": "",
+    "host_tiktok": "",
     "price": "2000",
     "slots": "20",
     "team_size": "4",
@@ -496,7 +498,7 @@ def page_admin():
     return page_file("admin.html")
 
 
-PUBLIC_FILES = {"bg.jpg", "favicon.ico", "icon-180.png", "icon-512.png", "manifest.json"}
+PUBLIC_FILES = {"bg.jpg", "host.jpg", "favicon.ico", "icon-180.png", "icon-512.png", "manifest.json"}
 
 
 @app.get("/{name}", include_in_schema=False)

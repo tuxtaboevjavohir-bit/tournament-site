@@ -49,6 +49,18 @@
   .cta:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
   .freeline{margin-top:12px;color:var(--muted);font-size:14px}
 
+  /* ===== ведущий ===== */
+  .host{display:flex;align-items:center;gap:16px;background:rgba(20,24,34,.88);border:1px solid rgba(245,197,24,.35);
+        border-radius:18px;padding:16px;margin:4px 0 16px}
+  .host img{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:0 0 auto;
+        border:3px solid var(--accent);box-shadow:0 0 0 4px rgba(245,197,24,.15)}
+  .host .lbl{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+  .host .nm{font-size:22px;font-weight:900;line-height:1.15;margin:2px 0 8px;word-break:break-word}
+  .tt{display:inline-flex;align-items:center;gap:8px;background:#000;color:#fff;text-decoration:none;font-weight:700;
+        border:1px solid #333;border-radius:99px;padding:7px 14px;font-size:14px;max-width:100%}
+  .tt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tt svg{flex:0 0 auto}
+
   /* ===== карточки / форма ===== */
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
   h2{font-size:20px;margin:0 0 12px}
@@ -152,6 +164,19 @@
     <button class="cta" id="joinBtn">Участвовать</button>
     <div class="freeline" id="freeLine"></div>
   </header>
+
+  <!-- ===== ведущий ===== -->
+  <section class="host hidden" id="hostCard">
+    <img src="/host.jpg" alt="Ведущий турнира">
+    <div style="min-width:0">
+      <div class="lbl">🎙 Ведущий турнира</div>
+      <div class="nm" id="hostName"></div>
+      <a class="tt hidden" id="hostTt" href="#" target="_blank" rel="noopener">
+        <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path fill="#fff" d="M11.6 0h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V6.6a5.7 5.7 0 1 0 4.8 5.6V6.1a7.3 7.3 0 0 0 4.4 1.5V4.6A4.4 4.4 0 0 1 11.6 0Z"/></svg>
+        <span id="hostTtText"></span>
+      </a>
+    </div>
+  </section>
 
   <!-- ===== анкета и оплата ===== -->
   <section class="card hidden" id="formCard">
@@ -293,9 +318,29 @@ async function load(){
   const tot = [s.prize_1,s.prize_2,s.prize_3,s.prize_mvp].reduce((a,v)=>a+(+String(v||"").replace(/[^0-9]/g,"")||0),0);
   $("prTotal").innerHTML = tot ? `Общий призовой фонд: <b>${tot.toLocaleString("ru-RU")} ₸</b>` : "";
 
+  renderHost(s);
   renderTeams();
   renderSupport(s);
   if(!$("players").children.length) buildPlayers(+s.team_size || 4);
+}
+
+function renderHost(s){
+  const name = (s.host_name || "").trim();
+  let tt = (s.host_tiktok || "").trim();
+  $("hostCard").classList.toggle("hidden", !name && !tt);
+  $("hostName").textContent = name || "Ведущий";
+  if(tt){
+    let url = tt, handle = tt;
+    if(/^https?:\/\//i.test(tt)){
+      const m = tt.match(/@([A-Za-z0-9._]+)/); handle = m ? "@" + m[1] : "TikTok";
+    } else {
+      handle = "@" + tt.replace(/^@/,"").replace(/^(www\.)?tiktok\.com\/@?/i,"");
+      url = "https://www.tiktok.com/" + handle;
+    }
+    $("hostTt").href = /^https:\/\//i.test(url) ? url : "#";
+    $("hostTtText").textContent = handle;
+    $("hostTt").classList.remove("hidden");
+  } else $("hostTt").classList.add("hidden");
 }
 
 function renderTeams(){
