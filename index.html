@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Турнир: регистрация</title>
+<style>
+  :root{
+    --bg:#0b0d12; --card:#141822; --card2:#1b2030; --line:#262c3d;
+    --text:#eef1f7; --muted:#8b93a7; --accent:#f5c518; --accent2:#ff7a18;
+    --ok:#2ecc71; --warn:#f5a623; --bad:#ff5a5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1d2340 0%,var(--bg) 60%);color:var(--text);
+       font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
+  .wrap{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:30px;line-height:1.15;margin:8px 0 6px;letter-spacing:-.5px}
+  h2{font-size:20px;margin:0 0 12px}
+  .tag{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--accent);
+       padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .meta div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;flex:1 1 140px}
+  .meta b{display:block;font-size:18px}
+  .meta span{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+  .slots-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .slots-top b{font-size:28px;color:var(--accent)}
+  .bar{height:12px;background:var(--card2);border-radius:99px;overflow:hidden;display:flex}
+  .bar i{display:block;height:100%}
+  .bar .c{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .bar .p{background:#5b6380}
+  .legend{display:flex;gap:14px;color:var(--muted);font-size:13px;margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  button,.btn{font:inherit;border:0;border-radius:12px;padding:14px 18px;font-weight:700;cursor:pointer}
+  .primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111;width:100%;font-size:17px}
+  .primary:disabled{opacity:.45;cursor:not-allowed}
+  .ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
+  input[type=text],input[type=tel]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
+       border-radius:10px;padding:12px;font:inherit}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  .row{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
+  .player{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+  .player .h{font-weight:700;font-size:14px}
+  .player .h em{font-style:normal;color:var(--accent);font-weight:600;margin-left:6px}
+  .player label{margin-top:8px}
+  .steps{display:flex;gap:6px;margin-bottom:14px}
+  .steps div{flex:1;height:5px;border-radius:99px;background:var(--card2)}
+  .steps .on{background:var(--accent)}
+  .pay{background:var(--bg);border:1px dashed var(--accent);border-radius:14px;padding:16px;text-align:center}
+  .pay .sum{font-size:34px;font-weight:800;color:var(--accent)}
+  .pay .num{font-size:22px;font-weight:700;letter-spacing:.5px;margin:6px 0}
+  .file{display:block;border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;margin-top:14px;color:var(--muted)}
+  .file.has{border-color:var(--ok);color:var(--text)}
+  .file input{display:none}
+  .err{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.4);color:#ffb3b5;border-radius:10px;padding:10px 12px;margin-top:12px;display:none}
+  .btns{display:flex;gap:8px;margin-top:16px}
+  .btns .ghost{flex:0 0 auto}
+  .btns .primary{flex:1}
+  .team{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .team:last-child{border-bottom:0}
+  .team .n{width:30px;height:30px;border-radius:9px;background:var(--card2);display:grid;place-items:center;font-weight:700;color:var(--accent);flex:0 0 auto}
+  .team b{display:block}
+  .team small{color:var(--muted)}
+  .empty{color:var(--muted);text-align:center;padding:10px}
+  .status{border-radius:12px;padding:14px;margin-top:10px}
+  .st-pending{background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4)}
+  .st-confirmed{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.4)}
+  .st-rejected{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.4)}
+  .code{font-family:ui-monospace,Menlo,monospace;font-size:26px;font-weight:800;letter-spacing:3px;color:var(--accent)}
+  .rules{white-space:pre-wrap;color:#cfd4e0}
+  .hidden{display:none}
+  .lookup{display:flex;gap:8px}
+  .lookup input{flex:1}
+  footer{color:var(--muted);text-align:center;font-size:13px;margin-top:30px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="tag" id="game">Турнир</span>
+  <h1 id="title">Загрузка…</h1>
+  <div class="meta" id="meta"></div>
+
+  <!-- слоты -->
+  <div class="card">
+    <div class="slots-top"><span>Свободно слотов</span><b id="free">–</b></div>
+    <div class="bar"><i class="c" id="barC"></i><i class="p" id="barP"></i></div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Подтверждено: <span id="lc">0</span></span>
+      <span><i style="background:#5b6380"></i>На проверке: <span id="lp">0</span></span>
+      <span>Всего: <span id="lt">0</span></span>
+    </div>
+    <div style="margin-top:16px">
+      <button class="primary" id="openBtn">Занять слот</button>
+    </div>
+  </div>
+
+  <!-- форма -->
+  <div class="card hidden" id="formCard">
+    <div class="steps"><div id="s1" class="on"></div><div id="s2"></div></div>
+
+    <div id="step1">
+      <h2>Шаг 1. Оплата слота</h2>
+      <div class="pay">
+        <div style="color:var(--muted)">Переведите на Kaspi</div>
+        <div class="sum" id="paySum">2000 ₸</div>
+        <div class="num" id="payPhone">—</div>
+        <div style="color:var(--muted)" id="payName"></div>
+        <button class="ghost" style="margin-top:10px;padding:8px 14px" id="copyBtn">Скопировать номер</button>
+      </div>
+      <label class="file" id="fileBox">
+        <input type="file" id="checkFile" accept="image/*,application/pdf">
+        <div id="fileText">📎 Загрузите чек об оплате<br><small>фото, скриншот или PDF из Kaspi</small></div>
+      </label>
+      <div class="err" id="err1"></div>
+      <div class="btns"><button class="primary" id="next1">Дальше</button></div>
+    </div>
+
+    <div id="step2" class="hidden">
+      <h2>Шаг 2. Данные команды</h2>
+      <label for="teamName">Название команды</label>
+      <input type="text" id="teamName" maxlength="40" placeholder="Например: Team Zhokha">
+      <label for="contact">Контакт капитана (WhatsApp или Telegram)</label>
+      <input type="text" id="contact" maxlength="80" placeholder="Например: +7 777 123 45 67 или @zhokha">
+      <div id="players"></div>
+      <div class="err" id="err2"></div>
+      <div class="btns">
+        <button class="ghost" id="back2">Назад</button>
+        <button class="primary" id="submitBtn">Отправить заявку</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- результат / статус -->
+  <div class="card hidden" id="statusCard"></div>
+
+  <!-- команды -->
+  <div class="card">
+    <h2>Участники</h2>
+    <div id="teams"><div class="empty">Пока никого. Будь первым!</div></div>
+  </div>
+
+  <!-- правила -->
+  <div class="card hidden" id="rulesCard">
+    <h2>Правила</h2>
+    <div class="rules" id="rules"></div>
+  </div>
+
+  <!-- проверить заявку -->
+  <div class="card">
+    <h2>Проверить свою заявку</h2>
+    <div class="lookup">
+      <input type="text" id="lookupCode" placeholder="Код заявки" maxlength="8" style="text-transform:uppercase">
+      <button class="ghost" id="lookupBtn">Проверить</button>
+    </div>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let info = null, step = 1;
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function fmt(n){return Number(n).toLocaleString("ru-RU")}
+
+async function api(url, opts){
+  const r = await fetch(url, opts);
+  let d = {}; try { d = await r.json(); } catch(e){}
+  if(!r.ok) throw new Error(d.detail || "Ошибка сервера, попробуйте ещё раз");
+  return d;
+}
+
+async function load(){
+  try { info = await api("/api/info"); } catch(e){ $("title").textContent = "Сайт недоступен"; return; }
+  const s = info.settings;
+  document.title = s.title + ": регистрация";
+  $("title").textContent = s.title || "Турнир";
+  $("game").textContent = s.game || "Турнир";
+  const meta = [];
+  if(s.date) meta.push(["Дата", s.date]);
+  if(s.prize) meta.push(["Призовой фонд", s.prize]);
+  meta.push(["Слот", fmt(s.price) + " ₸"]);
+  meta.push(["Команда", s.team_size + " игрока"]);
+  $("meta").innerHTML = meta.map(m=>`<div><span>${esc(m[0])}</span><b>${esc(m[1])}</b></div>`).join("");
+
+  $("free").textContent = info.free + " / " + info.slots;
+  $("barC").style.width = (info.confirmed/info.slots*100)+"%";
+  $("barP").style.width = (info.pending/info.slots*100)+"%";
+  $("lc").textContent = info.confirmed; $("lp").textContent = info.pending; $("lt").textContent = info.slots;
+
+  const btn = $("openBtn");
+  if(s.open !== "1"){ btn.disabled = true; btn.textContent = "Регистрация закрыта"; }
+  else if(info.free <= 0){ btn.disabled = true; btn.textContent = "Все слоты заняты"; }
+  else { btn.disabled = false; btn.textContent = "Занять слот за " + fmt(s.price) + " ₸"; }
+
+  $("paySum").textContent = fmt(s.price) + " ₸";
+  $("payPhone").textContent = s.kaspi_phone || "номер не указан";
+  $("payName").textContent = s.kaspi_name ? "Получатель: " + s.kaspi_name : "";
+
+  $("teams").innerHTML = info.teams.length ? info.teams.map((t,i)=>`
+    <div class="team"><div class="n">${i+1}</div><div>
+      <b>${esc(t.team_name)}</b>
+      <small>${t.players.map(p=>esc(p.nick)).join(" · ")}</small>
+    </div></div>`).join("") : '<div class="empty">Пока никого. Будь первым!</div>';
+
+  if(s.rules){ $("rulesCard").classList.remove("hidden"); $("rules").textContent = s.rules; }
+  else $("rulesCard").classList.add("hidden");
+
+  $("footer").innerHTML = s.organizer_contact ? "Организатор: " + esc(s.organizer_contact) : "";
+
+  if(!$("players").children.length) buildPlayers(+s.team_size || 4);
+}
+
+function buildPlayers(n){
+  let h = "";
+  for(let i=0;i<n;i++){
+    h += `<div class="player">
+      <div class="h">Игрок ${i+1}${i===0?'<em>капитан</em>':''}</div>
+      <div class="row">
+        <div><label>Ник или полное имя</label><input type="text" class="pnick" maxlength="40" placeholder="Например: zhokha"></div>
+        <div><label>Игровой ID</label><input type="text" class="pid" maxlength="40" placeholder="если есть"></div>
+      </div></div>`;
+  }
+  $("players").innerHTML = h;
+}
+
+function showStep(n){
+  step = n;
+  $("step1").classList.toggle("hidden", n!==1);
+  $("step2").classList.toggle("hidden", n!==2);
+  $("s2").classList.toggle("on", n===2);
+}
+function showErr(id, msg){ const e=$(id); e.textContent=msg; e.style.display = msg ? "block" : "none"; }
+
+$("openBtn").onclick = () => {
+  $("formCard").classList.remove("hidden");
+  $("statusCard").classList.add("hidden");
+  showStep(1);
+  $("formCard").scrollIntoView({behavior:"smooth"});
+};
+
+$("copyBtn").onclick = async () => {
+  const num = info?.settings?.kaspi_phone || "";
+  try { await navigator.clipboard.writeText(num); $("copyBtn").textContent = "Скопировано ✓"; }
+  catch(e){ $("copyBtn").textContent = num; }
+  setTimeout(()=>$("copyBtn").textContent="Скопировать номер", 2000);
+};
+
+$("checkFile").onchange = () => {
+  const f = $("checkFile").files[0];
+  if(f){ $("fileBox").classList.add("has"); $("fileText").innerHTML = "✅ " + esc(f.name) + "<br><small>нажмите, чтобы заменить</small>"; showErr("err1",""); }
+};
+
+$("next1").onclick = () => {
+  const f = $("checkFile").files[0];
+  if(!f) return showErr("err1", "Сначала загрузите чек об оплате");
+  if(f.size > 8*1024*1024) return showErr("err1", "Файл больше 8 МБ, сделайте скриншот поменьше");
+  showErr("err1",""); showStep(2);
+};
+$("back2").onclick = () => showStep(1);
+
+$("submitBtn").onclick = async () => {
+  showErr("err2","");
+  const team = $("teamName").value.trim(), contact = $("contact").value.trim();
+  const nicks = [...document.querySelectorAll(".pnick")], ids = [...document.querySelectorAll(".pid")];
+  const players = nicks.map((el,i)=>({nick: el.value.trim(), game_id: ids[i].value.trim()}));
+  if(team.length < 2) return showErr("err2","Укажите название команды");
+  if(contact.length < 5) return showErr("err2","Укажите контакт капитана");
+  const miss = players.findIndex(p=>p.nick.length<2);
+  if(miss >= 0) return showErr("err2", `Укажите ник или имя игрока ${miss+1}`);
+
+  const fd = new FormData();
+  fd.append("team_name", team); fd.append("contact", contact);
+  fd.append("players", JSON.stringify(players));
+  fd.append("check", $("checkFile").files[0]);
+
+  const b = $("submitBtn"); b.disabled = true; b.textContent = "Отправляем…";
+  try{
+    const d = await api("/api/register", {method:"POST", body:fd});
+    try { localStorage.setItem("turnir_code", d.code); } catch(e){}
+    $("formCard").classList.add("hidden");
+    history.replaceState(null, "", "?team=" + d.code);
+    await showStatus(d.code, true);
+    load();
+  }catch(e){ showErr("err2", e.message); }
+  finally{ b.disabled = false; b.textContent = "Отправить заявку"; }
+};
+
+const LABELS = {
+  pending: ["⏳ На проверке", "Организатор проверяет оплату. Слот за вами закреплён."],
+  confirmed: ["✅ Подтверждена", "Оплата подтверждена, команда в турнире!"],
+  rejected: ["❌ Отклонена", "Заявка отклонена. Свяжитесь с организатором."],
+};
+
+async function showStatus(code, fresh){
+  const card = $("statusCard");
+  try{
+    const t = await api("/api/team/" + encodeURIComponent(code));
+    const [lab, txt] = LABELS[t.status] || [t.status, ""];
+    card.innerHTML = `
+      <h2>${fresh ? "Заявка отправлена!" : "Ваша заявка"}</h2>
+      <div style="color:var(--muted)">Код заявки (сохраните его):</div>
+      <div class="code">${esc(t.code)}</div>
+      <div class="status st-${esc(t.status)}"><b>${lab}</b><br>${esc(txt)}${t.note ? "<br><i>"+esc(t.note)+"</i>" : ""}</div>
+      <div style="margin-top:12px"><b>${esc(t.team_name)}</b><br>
+      <small style="color:var(--muted)">${t.players.map(p=>esc(p.nick)).join(" · ")}</small></div>`;
+  }catch(e){
+    card.innerHTML = `<h2>Заявка</h2><div class="status st-rejected">${esc(e.message)}</div>`;
+  }
+  card.classList.remove("hidden");
+  card.scrollIntoView({behavior:"smooth"});
+}
+
+$("lookupBtn").onclick = () => {
+  const c = $("lookupCode").value.trim().toUpperCase();
+  if(c) { history.replaceState(null, "", "?team=" + c); showStatus(c); }
+};
+
+load().then(()=>{
+  const q = new URLSearchParams(location.search).get("team");
+  let saved = null; try { saved = localStorage.getItem("turnir_code"); } catch(e){}
+  if(q) showStatus(q);
+  else if(saved) $("lookupCode").value = saved;
+});
+setInterval(()=>{ if(step===1 && $("formCard").classList.contains("hidden")) load(); }, 20000);
+</script>
+</body>
+</html>
