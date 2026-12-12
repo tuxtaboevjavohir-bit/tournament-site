@@ -459,6 +459,14 @@ def page_admin():
     return page_file("admin.html")
 
 
+@app.get("/bg.jpg")
+def page_bg():
+    for folder in (BASE_DIR, STATIC_DIR):
+        if (folder / "bg.jpg").exists():
+            return FileResponse(folder / "bg.jpg", headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(404, "Нет файла bg.jpg")
+
+
 # ---------- публичное API ----------
 
 @app.get("/api/info")
