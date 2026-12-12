@@ -59,9 +59,16 @@ TZ_OFFSET = 5 * 3600  # время Казахстана (UTC+5) в выгруз�
 
 DEFAULT_SETTINGS = {
     "title": "Турнир",
-    "game": "",
+    "clan": "QARA QYRAN",
+    "game": "PUBG MOBILE",
     "date": "",
     "prize": "",
+    "prize_1": "35000",
+    "prize_2": "20000",
+    "prize_3": "15000",
+    "prize_mvp": "12000",
+    "support_phone": "",
+    "support_telegram": "",
     "price": "2000",
     "slots": "20",
     "team_size": "4",
@@ -434,14 +441,22 @@ async def tg_webhook(request: Request):
 
 # ---------- страницы ----------
 
+def page_file(name):
+    """Страница из корня репозитория, а если её там нет, из папки static."""
+    for folder in (BASE_DIR, STATIC_DIR):
+        if (folder / name).exists():
+            return FileResponse(folder / name, headers={"Cache-Control": "no-cache"})
+    raise HTTPException(404, f"Нет файла {name}")
+
+
 @app.get("/")
 def page_index():
-    return FileResponse(STATIC_DIR / "index.html")
+    return page_file("index.html")
 
 
 @app.get("/admin")
 def page_admin():
-    return FileResponse(STATIC_DIR / "admin.html")
+    return page_file("admin.html")
 
 
 # ---------- публичное API ----------

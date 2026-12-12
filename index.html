@@ -3,59 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Турнир</title>
+<title>Турнир от клана QARA QYRAN</title>
 <style>
   :root{
     --bg:#0b0d12; --card:#141822; --card2:#1b2030; --line:#262c3d;
     --text:#eef1f7; --muted:#8b93a7; --accent:#f5c518; --accent2:#ff7a18;
-    --ok:#2ecc71; --warn:#f5a623; --bad:#ff5a5f;
+    --ok:#2ecc71; --bad:#ff5a5f;
+    --gold:#f5c518; --silver:#c9d1df; --bronze:#d38b4f;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1d2340 0%,var(--bg) 60%);color:var(--text);
+  body{margin:0;background:var(--bg);color:var(--text);
        font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
-  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
-  h1{font-size:30px;line-height:1.15;margin:8px 0 6px;letter-spacing:-.5px}
-  h2{font-size:20px;margin:0 0 12px}
-  .tag{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--accent);
-       padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600}
-  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-  .meta div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;flex:1 1 140px}
-  .meta b{display:block;font-size:18px}
-  .meta span{color:var(--muted);font-size:13px}
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px 60px}
+  a{color:var(--accent)}
+  .hidden{display:none !important}
 
-  /* панель вкладок */
-  .tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:8px;margin:16px -4px 0;
-        background:rgba(11,13,18,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-        border:1px solid var(--line);border-radius:16px}
-  .tabs button{flex:1;font:inherit;font-weight:700;font-size:15px;color:var(--muted);background:transparent;border:0;
-        border-radius:11px;padding:11px 6px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
-  .tabs button.on{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111}
-  .tabs .ic{font-size:17px}
-  .tab{display:none}
-  .tab.on{display:block}
+  /* ===== главный экран ===== */
+  .hero{position:relative;text-align:center;padding:64px 8px 44px;margin:0 -16px;
+        background:
+          radial-gradient(700px 360px at 50% 0%, rgba(245,197,24,.18), transparent 70%),
+          radial-gradient(900px 500px at 50% 120%, rgba(255,122,24,.10), transparent 70%);}
+  .hero .game{display:inline-block;border:1px solid rgba(245,197,24,.4);color:var(--accent);
+        padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700;letter-spacing:1px}
+  .hero .pre{margin:22px 0 4px;color:var(--muted);font-size:18px;font-weight:600;letter-spacing:.5px}
+  .hero h1{margin:0;font-size:46px;line-height:1.05;font-weight:900;letter-spacing:1px;
+        background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:#cfd4e0;margin:14px 0 0;font-size:15px}
+  .hero .sub b{color:var(--text)}
+  .cta{display:inline-block;margin-top:28px;font:inherit;font-size:19px;font-weight:800;color:#111;border:0;cursor:pointer;
+       padding:17px 56px;border-radius:14px;background:linear-gradient(90deg,var(--accent),var(--accent2));
+       box-shadow:0 10px 30px rgba(255,122,24,.25)}
+  .cta:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .freeline{margin-top:12px;color:var(--muted);font-size:14px}
 
+  /* ===== карточки / форма ===== */
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
-  .slots-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
-  .slots-top b{font-size:28px;color:var(--accent)}
-  .bar{height:12px;background:var(--card2);border-radius:99px;overflow:hidden}
-  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
-  button,.btn{font:inherit;border:0;border-radius:12px;padding:14px 18px;font-weight:700;cursor:pointer}
-  .primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111;width:100%;font-size:17px}
-  .primary:disabled{opacity:.45;cursor:not-allowed}
-  .ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  h2{font-size:20px;margin:0 0 12px}
   label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
-  input[type=text],textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
+  input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
        border-radius:10px;padding:12px;font:inherit}
-  textarea{min-height:120px;resize:vertical}
-  input:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
-  .row{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
   .player{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
   .player .h{font-weight:700;font-size:14px}
   .player .h em{font-style:normal;color:var(--accent);font-weight:600;margin-left:6px}
+  .row{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
   .player label{margin-top:8px}
   .steps{display:flex;gap:6px;margin-bottom:14px}
   .steps div{flex:1;height:5px;border-radius:99px;background:var(--card2)}
   .steps .on{background:var(--accent)}
+  .btn{font:inherit;border:0;border-radius:12px;padding:14px 18px;font-weight:700;cursor:pointer}
+  .primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111;width:100%;font-size:17px}
+  .primary:disabled{opacity:.45;cursor:not-allowed}
+  .ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btns{display:flex;gap:8px;margin-top:16px}
+  .btns .ghost{flex:0 0 auto}
+  .btns .primary{flex:1}
   .pay{background:var(--bg);border:1px dashed var(--accent);border-radius:14px;padding:16px;text-align:center}
   .pay .sum{font-size:34px;font-weight:800;color:var(--accent)}
   .pay .num{font-size:22px;font-weight:700;letter-spacing:.5px;margin:6px 0}
@@ -63,150 +65,151 @@
   .file.has{border-color:var(--ok);color:var(--text)}
   .file input{display:none}
   .err{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.4);color:#ffb3b5;border-radius:10px;padding:10px 12px;margin-top:12px;display:none}
-  .okmsg{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.4);color:#b9f3cf;border-radius:10px;padding:12px;margin-top:12px}
-  .btns{display:flex;gap:8px;margin-top:16px}
-  .btns .ghost{flex:0 0 auto}
-  .btns .primary{flex:1}
   .note{color:var(--muted);font-size:13px;margin-top:10px}
+  .done{text-align:center}
+  .done .big{font-size:44px}
 
-  /* сетка слотов */
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
-  .slot{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:84px}
-  .slot .top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
-  .slot .no{font-weight:800;color:var(--accent);font-size:13px;white-space:nowrap}
-  .slot .nm{font-weight:700;word-break:break-word}
-  .slot small{color:var(--muted);display:block;word-break:break-word;line-height:1.35;margin-top:2px}
+  /* ===== панель ===== */
+  .tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:8px;margin:24px 0 0;
+        background:rgba(11,13,18,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        border:1px solid var(--line);border-radius:16px}
+  .tabs button{flex:1;font:inherit;font-weight:700;font-size:15px;color:var(--muted);background:transparent;border:0;
+        border-radius:11px;padding:11px 4px;cursor:pointer}
+  .tabs button.on{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111}
+  .tab{display:none}
+  .tab.on{display:block}
+
+  /* призы */
+  .prize{display:flex;align-items:center;gap:14px;background:var(--card2);border:1px solid var(--line);
+         border-radius:14px;padding:16px;margin-top:10px}
+  .prize .medal{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;flex:0 0 auto;
+         background:var(--bg);border:2px solid var(--line)}
+  .prize .place{font-weight:800;font-size:17px}
+  .prize .what{color:var(--muted);font-size:13px}
+  .prize .sum{margin-left:auto;font-weight:900;font-size:22px;white-space:nowrap}
+  .p1{border-color:rgba(245,197,24,.5)} .p1 .medal{border-color:var(--gold)} .p1 .sum{color:var(--gold)}
+  .p2 .medal{border-color:var(--silver)} .p2 .sum{color:var(--silver)}
+  .p3 .medal{border-color:var(--bronze)} .p3 .sum{color:var(--bronze)}
+  .pm .medal{border-color:var(--accent2)} .pm .sum{color:var(--accent2)}
+  .total{text-align:center;color:var(--muted);margin-top:14px;font-size:14px}
+  .total b{color:var(--text)}
+
+  /* участники */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .slot{background:var(--card2);border:1px solid rgba(245,197,24,.3);border-radius:12px;padding:10px 12px}
+  .slot .no{font-weight:800;color:var(--accent);font-size:13px}
+  .slot .nm{font-weight:800;word-break:break-word;margin-top:2px}
   .slot ol{margin:6px 0 0;padding-left:20px;color:#cfd4e0;font-size:14px;line-height:1.45}
   .slot ol li{word-break:break-word}
   .slot ol li::marker{color:var(--muted)}
-  .slot.taken{border-color:rgba(245,197,24,.3)}
-  .slot.free{border-style:dashed;background:transparent;color:var(--muted);display:flex;flex-direction:column;justify-content:center;min-height:60px;font-size:14px}
+  .slot.free{border:1px dashed var(--line);background:transparent;color:var(--muted);font-size:14px}
   .slot.free .no{color:var(--muted)}
-  .slot.mine{outline:2px solid var(--accent)}
 
-  .status{border-radius:12px;padding:14px;margin-top:10px}
-  .st-pending{background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4)}
-  .st-confirmed{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.4)}
-  .st-rejected{background:rgba(255,90,95,.12);border:1px solid rgba(255,90,95,.4)}
-  .code{font-family:ui-monospace,Menlo,monospace;font-size:26px;font-weight:800;letter-spacing:3px;color:var(--accent)}
-  .rules{white-space:pre-wrap;color:#cfd4e0}
-  .hidden{display:none}
-  .faq details{border-top:1px solid var(--line);padding:12px 0}
-  .faq details:first-of-type{border-top:0}
-  .faq summary{cursor:pointer;font-weight:700}
-  .faq p{color:#cfd4e0;margin:8px 0 0}
-  .contact{white-space:pre-wrap;color:#cfd4e0}
-  a{color:var(--accent)}
-  @media(max-width:420px){.tabs button{font-size:13px;padding:10px 4px}.tabs .ic{font-size:15px}}
+  /* поддержка */
+  .sup{display:flex;align-items:center;gap:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px;
+       padding:16px;margin-top:10px;text-decoration:none;color:var(--text)}
+  .sup .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:24px;flex:0 0 auto}
+  .sup .t{color:var(--muted);font-size:13px}
+  .sup .v{font-weight:800;font-size:17px;word-break:break-all}
+  .sup .go{margin-left:auto;color:var(--muted);font-size:22px}
+  .ic-wa{background:rgba(37,211,102,.15)} .ic-tel{background:rgba(245,197,24,.15)} .ic-tg{background:rgba(42,171,238,.15)}
+
+  @media(max-width:420px){
+    .hero h1{font-size:38px}
+    .tabs button{font-size:13px}
+    .prize .sum{font-size:19px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <span class="tag" id="game">Турнир</span>
-  <h1 id="title">Загрузка…</h1>
-  <div class="meta" id="meta"></div>
+  <!-- ===== главный экран ===== -->
+  <header class="hero">
+    <span class="game" id="game">PUBG MOBILE</span>
+    <div class="pre">Турнир от клана</div>
+    <h1 id="clan">QARA QYRAN</h1>
+    <p class="sub" id="sub"></p>
+    <button class="cta" id="joinBtn">Участвовать</button>
+    <div class="freeline" id="freeLine"></div>
+  </header>
 
+  <!-- ===== анкета и оплата ===== -->
+  <section class="card hidden" id="formCard">
+    <div class="steps"><div id="s1" class="on"></div><div id="s2"></div></div>
+
+    <div id="step1">
+      <h2>Анкета команды</h2>
+      <label for="teamName">Название команды</label>
+      <input type="text" id="teamName" maxlength="40" placeholder="Например: Team Zhokha">
+      <label for="contact">Контакт капитана (WhatsApp или Telegram)</label>
+      <input type="text" id="contact" maxlength="80" placeholder="Например: +7 777 123 45 67 или @zhokha">
+      <div id="players"></div>
+      <div class="err" id="err1"></div>
+      <div class="btns">
+        <button class="btn ghost" id="cancel1">Отмена</button>
+        <button class="btn primary" id="next1">Дальше: оплата</button>
+      </div>
+    </div>
+
+    <div id="step2" class="hidden">
+      <h2>Оплата слота</h2>
+      <div class="pay">
+        <div style="color:var(--muted)">Переведите на Kaspi</div>
+        <div class="sum" id="paySum">2 000 ₸</div>
+        <div class="num" id="payPhone">—</div>
+        <div style="color:var(--muted)" id="payName"></div>
+        <button class="btn ghost" style="margin-top:10px;padding:8px 14px" id="copyBtn">Скопировать номер</button>
+      </div>
+      <label class="file" id="fileBox">
+        <input type="file" id="checkFile" accept="image/*,application/pdf">
+        <div id="fileText">📎 Загрузите чек об оплате<br><small>фото, скриншот или PDF из Kaspi</small></div>
+      </label>
+      <div class="note">Каждый чек проверяется по поступлениям в Kaspi. Заявки с поддельными чеками отклоняются.</div>
+      <div class="err" id="err2"></div>
+      <div class="btns">
+        <button class="btn ghost" id="back2">Назад</button>
+        <button class="btn primary" id="submitBtn">Отправить заявку</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card done hidden" id="doneCard">
+    <div class="big">✅</div>
+    <h2>Заявка отправлена!</h2>
+    <div style="color:#cfd4e0">Организатор проверит оплату. После подтверждения команда <b id="doneTeam"></b> появится во вкладке «Участники».</div>
+  </section>
+
+  <!-- ===== панель ===== -->
   <nav class="tabs" id="tabs">
-    <button data-tab="slots" class="on"><span class="ic">👥</span>Участники</button>
-    <button data-tab="register"><span class="ic">📝</span>Регистрация</button>
-    <button data-tab="support"><span class="ic">💬</span>Поддержка</button>
+    <button data-tab="prizes" class="on">🏆 Призы</button>
+    <button data-tab="teams">👥 Участники</button>
+    <button data-tab="support">💬 Тех поддержка</button>
   </nav>
 
-  <!-- ===== УЧАСТНИКИ ===== -->
-  <section class="tab on" id="tab-slots">
+  <section class="tab on" id="tab-prizes">
     <div class="card">
-      <div class="slots-top"><span>Свободно слотов</span><b id="free">–</b></div>
-      <div class="bar"><i id="bar"></i></div>
-      <div style="margin-top:16px"><button class="primary" id="goReg">Занять слот</button></div>
-    </div>
-    <div class="card">
-      <h2>Слоты и команды</h2>
-      <div id="teams" class="grid"></div>
-      <div class="note">Команда появляется в слоте после того, как организатор подтвердит оплату.</div>
-    </div>
-    <div class="card hidden" id="rulesCard">
-      <h2>Правила</h2>
-      <div class="rules" id="rules"></div>
+      <h2>Призовой фонд</h2>
+      <div class="prize p1"><div class="medal">🥇</div><div><div class="place">1 место</div></div><div class="sum" id="pr1"></div></div>
+      <div class="prize p2"><div class="medal">🥈</div><div><div class="place">2 место</div></div><div class="sum" id="pr2"></div></div>
+      <div class="prize p3"><div class="medal">🥉</div><div><div class="place">3 место</div></div><div class="sum" id="pr3"></div></div>
+      <div class="prize pm"><div class="medal">⭐</div><div><div class="place">MVP</div><div class="what">лучший игрок всех карт</div></div><div class="sum" id="prm"></div></div>
+      <div class="total" id="prTotal"></div>
     </div>
   </section>
 
-  <!-- ===== РЕГИСТРАЦИЯ ===== -->
-  <section class="tab" id="tab-register">
-    <div class="card hidden" id="closedCard"></div>
-
-    <div class="card" id="formCard">
-      <div class="steps"><div id="s1" class="on"></div><div id="s2"></div></div>
-
-      <div id="step1">
-        <h2>Шаг 1. Команда и игроки</h2>
-        <label for="teamName">Название команды</label>
-        <input type="text" id="teamName" maxlength="40" placeholder="Например: Team Zhokha">
-        <label for="contact">Контакт капитана (WhatsApp или Telegram)</label>
-        <input type="text" id="contact" maxlength="80" placeholder="Например: +7 777 123 45 67 или @zhokha">
-        <div id="players"></div>
-        <div class="err" id="err1"></div>
-        <div class="btns"><button class="primary" id="next1">Дальше: оплата</button></div>
-      </div>
-
-      <div id="step2" class="hidden">
-        <h2>Шаг 2. Оплата слота</h2>
-        <div class="pay">
-          <div style="color:var(--muted)">Переведите на Kaspi</div>
-          <div class="sum" id="paySum">2000 ₸</div>
-          <div class="num" id="payPhone">—</div>
-          <div style="color:var(--muted)" id="payName"></div>
-          <button class="ghost" style="margin-top:10px;padding:8px 14px" id="copyBtn">Скопировать номер</button>
-        </div>
-        <label class="file" id="fileBox">
-          <input type="file" id="checkFile" accept="image/*,application/pdf">
-          <div id="fileText">📎 Загрузите чек об оплате<br><small>фото, скриншот или PDF из Kaspi</small></div>
-        </label>
-        <div class="note">Организатор проверяет каждый чек по поступлениям в Kaspi. Заявки с поддельными чеками отклоняются.</div>
-        <div class="err" id="err2"></div>
-        <div class="btns">
-          <button class="ghost" id="back2">Назад</button>
-          <button class="primary" id="submitBtn">Отправить заявку</button>
-        </div>
-      </div>
+  <section class="tab" id="tab-teams">
+    <div class="card">
+      <h2>Участники <span style="color:var(--muted);font-weight:600;font-size:15px" id="teamsCount"></span></h2>
+      <div class="grid" id="grid"></div>
     </div>
-
-    <div class="card hidden" id="statusCard"></div>
-
   </section>
 
-  <!-- ===== ПОДДЕРЖКА ===== -->
   <section class="tab" id="tab-support">
-    <div class="card hidden" id="orgCard">
-      <h2>Связаться с организатором</h2>
-      <div class="contact" id="orgContact"></div>
-    </div>
-
     <div class="card">
-      <h2>Написать в поддержку</h2>
-      <div id="supForm">
-        <label for="supName">Ваше имя или ник</label>
-        <input type="text" id="supName" maxlength="60" placeholder="Например: zhokha">
-        <label for="supContact">WhatsApp или Telegram для ответа</label>
-        <input type="text" id="supContact" maxlength="80" placeholder="Например: +7 777 123 45 67 или @zhokha">
-        <label for="supMsg">Сообщение</label>
-        <textarea id="supMsg" maxlength="1500" placeholder="Опишите вопрос или проблему"></textarea>
-        <div class="err" id="supErr"></div>
-        <div class="btns"><button class="primary" id="supBtn">Отправить</button></div>
-      </div>
-      <div class="okmsg hidden" id="supOk"></div>
-    </div>
-
-    <div class="card faq">
-      <h2>Частые вопросы</h2>
-      <details><summary>Как зарегистрировать команду?</summary>
-        <p>Откройте вкладку «Регистрация», впишите название команды, контакт капитана и ники 4 игроков, затем оплатите слот на Kaspi и загрузите чек.</p></details>
-      <details><summary>Когда команда появится в слотах?</summary>
-        <p>Сразу после того, как организатор проверит оплату. Следите за вкладкой «Участники».</p></details>
-      <details><summary>Хочу изменить состав команды</summary>
-        <p>Напишите в поддержку название команды и новые ники, организатор поправит.</p></details>
-      <details><summary>Заявку отклонили, а я оплатил</summary>
-        <p>Напишите в поддержку и приложите в сообщении время перевода и имя отправителя в Kaspi. Мы перепроверим.</p></details>
+      <h2>Тех поддержка</h2>
+      <div id="supList"></div>
+      <div class="note">По любым вопросам о регистрации, оплате и турнире пишите сюда.</div>
     </div>
   </section>
 
@@ -214,12 +217,14 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let info = null, step = 1, submitted = false;
+let info = null, submitted = false;
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function fmt(n){return Number(n).toLocaleString("ru-RU")}
+function money(v){
+  const d = String(v||"").replace(/[^0-9]/g,"");
+  return d ? Number(d).toLocaleString("ru-RU") + " ₸" : esc(v);
+}
 function showErr(id, msg){ const e=$(id); e.textContent=msg; e.style.display = msg ? "block" : "none"; }
-
 async function api(url, opts){
   const r = await fetch(url, opts);
   let d = {}; try { d = await r.json(); } catch(e){}
@@ -227,82 +232,87 @@ async function api(url, opts){
   return d;
 }
 
-/* ---------- вкладки ---------- */
-function openTab(name, push){
-  if(!["slots","register","support"].includes(name)) name = "slots";
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + name));
-  if(push !== false){
-    const q = location.search;
-    history.replaceState(null, "", location.pathname + q + "#" + name);
-  }
-  const tabs = $("tabs");
-  if(window.scrollY > tabs.offsetTop) window.scrollTo({top: tabs.offsetTop - 4});
-}
-document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => openTab(b.dataset.tab));
-window.addEventListener("hashchange", () => openTab(location.hash.slice(1), false));
-$("goReg").onclick = () => openTab("register");
+/* ---------- панель ---------- */
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + b.dataset.tab));
+});
 
 /* ---------- данные ---------- */
 async function load(){
-  try { info = await api("/api/info"); } catch(e){ $("title").textContent = "Сайт недоступен"; return; }
+  try { info = await api("/api/info"); } catch(e){ return; }
   const s = info.settings;
-  document.title = s.title || "Турнир";
-  $("title").textContent = s.title || "Турнир";
+  const clan = s.clan || "QARA QYRAN";
+  document.title = "Турнир от клана " + clan;
+  $("clan").textContent = clan;
   $("game").textContent = s.game || "Турнир";
-  const meta = [];
-  if(s.date) meta.push(["Дата", s.date]);
-  if(s.prize) meta.push(["Призовой фонд", s.prize]);
-  meta.push(["Слот", fmt(s.price) + " ₸"]);
-  meta.push(["Команда", s.team_size + " игрока"]);
-  $("meta").innerHTML = meta.map(m=>`<div><span>${esc(m[0])}</span><b>${esc(m[1])}</b></div>`).join("");
-
-  $("free").textContent = info.free + " / " + info.slots;
-  $("bar").style.width = ((info.slots-info.free)/info.slots*100) + "%";
+  $("game").classList.toggle("hidden", !s.game);
+  const sub = [];
+  if(s.date) sub.push("📅 <b>" + esc(s.date) + "</b>");
+  sub.push("👥 команды по " + esc(s.team_size) + " игрока");
+  sub.push("🎟 слот " + money(s.price));
+  $("sub").innerHTML = sub.map(x => `<span style="white-space:nowrap">${x}</span>`).join(" &nbsp;·&nbsp; ");
 
   let closed = "";
   if(s.open !== "1") closed = "Регистрация закрыта";
   else if(info.free <= 0) closed = "Все слоты заняты";
-  const gb = $("goReg");
-  gb.disabled = !!closed;
-  gb.textContent = closed || ("Занять слот за " + fmt(s.price) + " ₸");
-  $("closedCard").classList.toggle("hidden", !closed);
-  $("closedCard").innerHTML = closed ? `<h2>${esc(closed)}</h2><div class="note" style="margin-top:0">Вопросы пишите во вкладку «Поддержка».</div>` : "";
-  $("formCard").classList.toggle("hidden", !!closed || submitted);
+  $("joinBtn").disabled = !!closed;
+  $("joinBtn").textContent = closed || "Участвовать";
+  $("freeLine").textContent = closed ? "" : `Свободно ${info.free} из ${info.slots} слотов`;
+  if(closed) $("formCard").classList.add("hidden");
 
-  $("paySum").textContent = fmt(s.price) + " ₸";
+  $("paySum").textContent = money(s.price);
   $("payPhone").textContent = s.kaspi_phone || "номер не указан";
   $("payName").textContent = s.kaspi_name ? "Получатель: " + s.kaspi_name : "";
 
-  if(s.rules){ $("rulesCard").classList.remove("hidden"); $("rules").textContent = s.rules; }
-  else $("rulesCard").classList.add("hidden");
+  // призы
+  $("pr1").innerHTML = money(s.prize_1); $("pr2").innerHTML = money(s.prize_2);
+  $("pr3").innerHTML = money(s.prize_3); $("prm").innerHTML = money(s.prize_mvp);
+  const tot = [s.prize_1,s.prize_2,s.prize_3,s.prize_mvp].reduce((a,v)=>a+(+String(v||"").replace(/[^0-9]/g,"")||0),0);
+  $("prTotal").innerHTML = tot ? `Общий призовой фонд: <b>${tot.toLocaleString("ru-RU")} ₸</b>` : "";
 
-  $("orgCard").classList.toggle("hidden", !s.organizer_contact);
-  $("orgContact").textContent = s.organizer_contact || "";
-
-  renderSlots();
+  renderTeams();
+  renderSupport(s);
   if(!$("players").children.length) buildPlayers(+s.team_size || 4);
 }
 
-function slotCard(n, t){
-  return `<div class="slot taken">
-    <div class="top"><span class="no">№${n}</span></div>
-    <div class="nm">${esc(t.team_name)}</div>
-    <ol>${t.players.map(p => `<li>${esc(typeof p === "string" ? p : p.nick)}</li>`).join("")}</ol></div>`;
-}
-function renderSlots(){
-  if(!info) return;
+function renderTeams(){
   const bySlot = {}, extra = [];
   info.teams.forEach(t => { if(t.slot && t.slot <= info.slots && !bySlot[t.slot]) bySlot[t.slot] = t; else extra.push(t); });
+  const card = (n, t) => `<div class="slot"><div class="no">Слот №${n}</div><div class="nm">${esc(t.team_name)}</div>
+    <ol>${t.players.map(p => `<li>${esc(typeof p === "string" ? p : p.nick)}</li>`).join("")}</ol></div>`;
   let h = "";
   for(let n=1; n<=info.slots; n++){
-    h += bySlot[n] ? slotCard(n, bySlot[n]) : `<div class="slot free"><span class="no">№${n}</span><span>Свободно</span></div>`;
+    h += bySlot[n] ? card(n, bySlot[n]) : `<div class="slot free"><div class="no">Слот №${n}</div>Свободно</div>`;
   }
-  extra.forEach(t => h += slotCard(t.slot || "—", t));
-  $("teams").innerHTML = h;
+  extra.forEach(t => h += card(t.slot || "—", t));
+  $("grid").innerHTML = h;
+  $("teamsCount").textContent = `${info.teams.length} / ${info.slots}`;
 }
 
-/* ---------- регистрация ---------- */
+function renderSupport(s){
+  let h = "";
+  const phone = (s.support_phone || "").trim();
+  if(phone){
+    let d = phone.replace(/[^0-9]/g,""); if(d.length===11 && d[0]==="8") d = "7"+d.slice(1);
+    h += `<a class="sup" href="https://wa.me/${d}" target="_blank" rel="noopener">
+      <div class="ic ic-wa">💬</div><div><div class="t">WhatsApp</div><div class="v">${esc(phone)}</div></div><div class="go">›</div></a>`;
+    h += `<a class="sup" href="tel:+${d}">
+      <div class="ic ic-tel">📞</div><div><div class="t">Позвонить</div><div class="v">${esc(phone)}</div></div><div class="go">›</div></a>`;
+  }
+  const tg = (s.support_telegram || "").trim();
+  if(tg){
+    let url = tg;
+    if(!/^https?:\/\//i.test(url)) url = "https://t.me/" + url.replace(/^@/,"").replace(/^t\.me\//i,"");
+    const label = url.replace(/^https?:\/\//i,"");
+    if(/^https:\/\//i.test(url))
+      h += `<a class="sup" href="${esc(url)}" target="_blank" rel="noopener">
+        <div class="ic ic-tg">✈️</div><div><div class="t">Telegram-канал</div><div class="v">${esc(label)}</div></div><div class="go">›</div></a>`;
+  }
+  $("supList").innerHTML = h || '<div class="note">Контакты скоро появятся.</div>';
+}
+
+/* ---------- анкета ---------- */
 function buildPlayers(n){
   let h = "";
   for(let i=0;i<n;i++){
@@ -315,14 +325,12 @@ function buildPlayers(n){
   }
   $("players").innerHTML = h;
 }
-
 function showStep(n){
-  step = n;
   $("step1").classList.toggle("hidden", n!==1);
   $("step2").classList.toggle("hidden", n!==2);
   $("s2").classList.toggle("on", n===2);
+  $("formCard").scrollIntoView({behavior:"smooth", block:"start"});
 }
-
 function collectTeam(){
   const team = $("teamName").value.trim(), contact = $("contact").value.trim();
   const nicks = [...document.querySelectorAll(".pnick")], ids = [...document.querySelectorAll(".pid")];
@@ -336,26 +344,28 @@ function collectTeam(){
   return {team, contact, players};
 }
 
+$("joinBtn").onclick = () => {
+  $("doneCard").classList.add("hidden");
+  $("formCard").classList.remove("hidden");
+  showStep(1);
+};
+$("cancel1").onclick = () => { $("formCard").classList.add("hidden"); window.scrollTo({top:0, behavior:"smooth"}); };
 $("next1").onclick = () => {
   const t = collectTeam();
   if(t.err) return showErr("err1", t.err);
   showErr("err1",""); showStep(2);
-  $("formCard").scrollIntoView({behavior:"smooth"});
 };
 $("back2").onclick = () => showStep(1);
-
 $("copyBtn").onclick = async () => {
   const num = info?.settings?.kaspi_phone || "";
   try { await navigator.clipboard.writeText(num); $("copyBtn").textContent = "Скопировано ✓"; }
   catch(e){ $("copyBtn").textContent = num; }
   setTimeout(()=>$("copyBtn").textContent="Скопировать номер", 2000);
 };
-
 $("checkFile").onchange = () => {
   const f = $("checkFile").files[0];
   if(f){ $("fileBox").classList.add("has"); $("fileText").innerHTML = "✅ " + esc(f.name) + "<br><small>нажмите, чтобы заменить</small>"; showErr("err2",""); }
 };
-
 $("submitBtn").onclick = async () => {
   showErr("err2","");
   const t = collectTeam();
@@ -363,61 +373,25 @@ $("submitBtn").onclick = async () => {
   const f = $("checkFile").files[0];
   if(!f) return showErr("err2", "Загрузите чек об оплате");
   if(f.size > 8*1024*1024) return showErr("err2", "Файл больше 8 МБ, сделайте скриншот поменьше");
-
   const fd = new FormData();
   fd.append("team_name", t.team); fd.append("contact", t.contact);
   fd.append("players", JSON.stringify(t.players));
   fd.append("check", f);
-
   const b = $("submitBtn"); b.disabled = true; b.textContent = "Отправляем…";
   try{
     await api("/api/register", {method:"POST", body:fd});
     submitted = true;
     $("formCard").classList.add("hidden");
-    showSent(t);
+    $("doneTeam").textContent = t.team;
+    $("doneCard").classList.remove("hidden");
+    $("doneCard").scrollIntoView({behavior:"smooth", block:"center"});
     load();
   }catch(e){ showErr("err2", e.message); }
   finally{ b.disabled = false; b.textContent = "Отправить заявку"; }
 };
 
-function showSent(team){
-  const card = $("statusCard");
-  card.innerHTML = `
-    <h2>✅ Заявка отправлена!</h2>
-    <div class="status st-pending"><b>⏳ Организатор проверяет оплату</b><br>
-      После подтверждения команда <b>${esc(team.team)}</b> появится во вкладке «Участники».</div>
-    <div class="note">Если что-то не так, напишите во вкладку «Поддержка».</div>
-    <div style="margin-top:12px"><button class="ghost" id="toSlots" style="padding:10px 14px">Перейти к участникам</button></div>`;
-  card.classList.remove("hidden");
-  $("toSlots").onclick = () => openTab("slots");
-  card.scrollIntoView({behavior:"smooth"});
-}
-
-/* ---------- поддержка ---------- */
-$("supBtn").onclick = async () => {
-  showErr("supErr","");
-  const body = {
-    name: $("supName").value.trim(), contact: $("supContact").value.trim(),
-    message: $("supMsg").value.trim(),
-  };
-  if(body.name.length < 2) return showErr("supErr","Укажите имя или ник");
-  if(body.contact.length < 5) return showErr("supErr","Укажите WhatsApp или Telegram для ответа");
-  if(body.message.length < 5) return showErr("supErr","Напишите сообщение");
-  const b = $("supBtn"); b.disabled = true; b.textContent = "Отправляем…";
-  try{
-    const d = await api("/api/support", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
-    $("supForm").classList.add("hidden");
-    $("supOk").classList.remove("hidden");
-    $("supOk").innerHTML = `✅ Сообщение №${d.id} отправлено. Организатор ответит вам в ${esc(body.contact)}.
-      <div style="margin-top:10px"><button class="ghost" id="supMore" style="padding:8px 14px">Написать ещё</button></div>`;
-    $("supMore").onclick = () => { $("supMsg").value = ""; $("supOk").classList.add("hidden"); $("supForm").classList.remove("hidden"); };
-  }catch(e){ showErr("supErr", e.message); }
-  finally{ b.disabled = false; b.textContent = "Отправить"; }
-};
-
-/* ---------- старт ---------- */
-load().then(()=>{ if(location.hash) openTab(location.hash.slice(1), false); });
-setInterval(()=>{ if(document.querySelector("#tab-slots.on")) load(); }, 20000);
+load();
+setInterval(()=>{ if($("formCard").classList.contains("hidden")) load(); }, 20000);
 </script>
 </body>
 </html>

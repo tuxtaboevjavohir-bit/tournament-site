@@ -22,6 +22,7 @@
   input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px;font:inherit}
   textarea{min-height:120px}
   label{display:block;color:var(--muted);font-size:13px;margin:10px 0 4px}
+  h3{font-size:16px;margin:22px 0 2px;color:var(--accent)}
   .tabs{display:flex;gap:6px;flex-wrap:wrap}
   a{color:var(--accent)}
   .tabs button.on .badge{background:#111;color:var(--accent)}
@@ -73,7 +74,6 @@
       <h1>🏆 Админка турнира</h1>
       <div class="tabs">
         <button class="on" data-tab="teams">Заявки</button>
-        <button data-tab="support">Поддержка <span id="supBadge" class="badge b-pending hidden"></span></button>
         <button data-tab="settings">Настройки</button>
         <a class="btn" href="/" target="_blank">Сайт ↗</a>
         <button id="logoutBtn">Выйти</button>
@@ -99,36 +99,40 @@
       <div id="list"></div>
     </div>
 
-    <!-- поддержка -->
-    <div id="tab-support" class="hidden">
-      <div class="filters">
-        <button data-sf="open" class="on">Открытые</button>
-        <button data-sf="closed">Решённые</button>
-        <button data-sf="all">Все</button>
-      </div>
-      <div id="supList"></div>
-    </div>
-
     <!-- настройки -->
     <div id="tab-settings" class="hidden">
       <div class="card">
+        <h3 style="margin-top:0">Турнир</h3>
         <div class="grid2">
-          <div><label>Название турнира</label><input id="f_title"></div>
-          <div><label>Игра</label><input id="f_game" placeholder="PUBG Mobile, Free Fire, Standoff 2…"></div>
-          <div><label>Дата и время</label><input id="f_date" placeholder="20 декабря, 19:00"></div>
-          <div><label>Призовой фонд</label><input id="f_prize" placeholder="25 000 ₸"></div>
+          <div><label>Клан (крупно на главной: «Турнир от клана …»)</label><input id="f_clan" placeholder="QARA QYRAN"></div>
+          <div><label>Игра</label><input id="f_game" placeholder="PUBG MOBILE"></div>
+          <div><label>Дата и время</label><input id="f_date" placeholder="19.12.2026, 19:00"></div>
+          <div><label>Регистрация</label>
+            <select id="f_open"><option value="1">Открыта</option><option value="0">Закрыта</option></select></div>
           <div><label>Цена слота, ₸</label><input id="f_price" inputmode="numeric"></div>
           <div><label>Количество слотов</label><input id="f_slots" inputmode="numeric"></div>
           <div><label>Игроков в команде</label><input id="f_team_size" inputmode="numeric"></div>
-          <div><label>Регистрация</label>
-            <select id="f_open"><option value="1">Открыта</option><option value="0">Закрыта</option></select></div>
-          <div><label>Номер Kaspi для оплаты</label><input id="f_kaspi_phone" placeholder="+7 777 123 45 67"></div>
-          <div><label>Имя получателя в Kaspi</label><input id="f_kaspi_name" placeholder="Жавохир Т."></div>
         </div>
-        <label>Контакт организатора (показывается внизу сайта)</label>
-        <input id="f_organizer_contact" placeholder="WhatsApp +7 777 123 45 67, Telegram @zhokha">
-        <label>Правила турнира</label>
-        <textarea id="f_rules" placeholder="Формат, карты, время сбора, политика возврата…"></textarea>
+
+        <h3>Оплата Kaspi</h3>
+        <div class="grid2">
+          <div><label>Номер Kaspi</label><input id="f_kaspi_phone" placeholder="+7 777 123 45 67"></div>
+          <div><label>Имя получателя</label><input id="f_kaspi_name" placeholder="Жавохир Т."></div>
+        </div>
+
+        <h3>Призы, ₸</h3>
+        <div class="grid2">
+          <div><label>🥇 1 место</label><input id="f_prize_1" inputmode="numeric" placeholder="35000"></div>
+          <div><label>🥈 2 место</label><input id="f_prize_2" inputmode="numeric" placeholder="20000"></div>
+          <div><label>🥉 3 место</label><input id="f_prize_3" inputmode="numeric" placeholder="15000"></div>
+          <div><label>⭐ MVP всех карт</label><input id="f_prize_mvp" inputmode="numeric" placeholder="12000"></div>
+        </div>
+
+        <h3>Тех поддержка</h3>
+        <div class="grid2">
+          <div><label>Твой номер (WhatsApp и звонок)</label><input id="f_support_phone" placeholder="+7 777 123 45 67"></div>
+          <div><label>Telegram-канал</label><input id="f_support_telegram" placeholder="https://t.me/qaraqyran или @qaraqyran"></div>
+        </div>
         <div style="margin-top:12px"><button class="main" id="saveBtn">Сохранить</button></div>
         <div class="msg" id="setMsg"></div>
       </div>
@@ -140,7 +144,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ["title","game","date","prize","price","slots","team_size","open","kaspi_phone","kaspi_name","organizer_contact","rules"];
+const FIELDS = ["clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
 const LAB = {pending:"На проверке", confirmed:"Подтверждена", rejected:"Отклонена"};
 let teams = [], slots = 20, price = 2000, filter = "all";
 
@@ -170,7 +174,7 @@ $("logoutBtn").onclick = async () => { await api("/api/admin/logout",{method:"PO
 
 document.querySelectorAll(".tabs [data-tab]").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs [data-tab]").forEach(x=>x.classList.toggle("on", x===b));
-  ["teams","support","settings"].forEach(t => $("tab-"+t).classList.toggle("hidden", b.dataset.tab!==t));
+  ["teams","settings"].forEach(t => $("tab-"+t).classList.toggle("hidden", b.dataset.tab!==t));
 });
 document.querySelectorAll(".filters [data-f]").forEach(b => b.onclick = () => {
   filter = b.dataset.f;
@@ -263,51 +267,6 @@ function closeModal(){ $("modal").classList.add("hidden"); $("modalBox").innerHT
 function alertBox(text){ openModal(`<div>${esc(text)}</div><div class="acts"><button onclick="closeModal()">Ок</button></div>`); }
 $("modal").onclick = e => { if(e.target.id==="modal") closeModal(); };
 
-let sup = [], supFilter = "open";
-document.querySelectorAll(".filters [data-sf]").forEach(b => b.onclick = () => {
-  supFilter = b.dataset.sf;
-  document.querySelectorAll(".filters [data-sf]").forEach(x=>x.classList.toggle("on", x===b));
-  renderSupport();
-});
-async function loadSupport(){
-  sup = (await api("/api/admin/support")).items;
-  const open = sup.filter(x=>x.status==="open").length;
-  $("supBadge").textContent = open; $("supBadge").classList.toggle("hidden", !open);
-  renderSupport();
-}
-function contactLink(c){
-  const t = String(c||"").trim();
-  const digits = t.replace(/[^0-9]/g,"");
-  if(/^@?[A-Za-z][A-Za-z0-9_]{3,}$/.test(t)) return `<a href="https://t.me/${encodeURIComponent(t.replace("@",""))}" target="_blank">${esc(t)} (Telegram)</a>`;
-  if(digits.length >= 10){ const n = digits.length===11 && digits[0]==="8" ? "7"+digits.slice(1) : digits;
-    return `<a href="https://wa.me/${n}" target="_blank">${esc(t)} (WhatsApp)</a>`; }
-  return esc(t);
-}
-function renderSupport(){
-  const list = sup.filter(x => supFilter==="all" || x.status===supFilter);
-  $("supList").innerHTML = list.length ? list.map(x => `
-    <div class="team">
-      <div class="hd">
-        <div><div class="nm">№${x.id} · ${esc(x.name)}</div>
-          <div class="sub">${dt(x.created_at)} · ${contactLink(x.contact)}${x.team_code?` · код заявки ${esc(x.team_code)}`:""}</div></div>
-        <div><span class="badge ${x.status==="open"?"b-pending":"b-confirmed"}">${x.status==="open"?"Открыто":"Решено"}</span></div>
-      </div>
-      <div style="white-space:pre-wrap;margin:10px 0">${esc(x.message)}</div>
-      <div class="acts">
-        ${x.status==="open" ? `<button class="yes" onclick="supStatus(${x.id},'closed')">✓ Решено</button>` : `<button onclick="supStatus(${x.id},'open')">Открыть снова</button>`}
-        <button class="no" onclick="supDel(${x.id})">Удалить</button>
-      </div>
-    </div>`).join("") : '<div class="card sub" style="text-align:center">Сообщений нет</div>';
-}
-async function supStatus(id, status){
-  try{ await api(`/api/admin/support/${id}/status`,{method:"POST",json:{status}}); await loadSupport(); }catch(e){ alertBox(e.message); }
-}
-function supDel(id){
-  openModal(`<h3 style="margin-top:0">Удалить сообщение №${id}?</h3>
-    <div class="acts"><button class="no" id="sdOk">Удалить</button><button onclick="closeModal()">Отмена</button></div>`);
-  $("sdOk").onclick = async () => { closeModal(); try{ await api(`/api/admin/support/${id}`,{method:"DELETE"}); await loadSupport(); }catch(e){ alertBox(e.message); } };
-}
-
 async function loadSettings(){
   const s = await api("/api/admin/settings");
   FIELDS.forEach(k => { if($("f_"+k)) $("f_"+k).value = s[k] ?? ""; });
@@ -320,11 +279,11 @@ $("saveBtn").onclick = async () => {
 };
 
 async function start(){
-  try{ await loadSettings(); await loadTeams(); await loadSupport(); showApp(); }
+  try{ await loadSettings(); await loadTeams(); showApp(); }
   catch(e){ if(e.message!=="Нужен вход"){ showLogin(); msg("loginMsg", e.message, false); } }
 }
 start();
-setInterval(()=>{ if(!$("appView").classList.contains("hidden") && $("modal").classList.contains("hidden")) { loadTeams().catch(()=>{}); loadSupport().catch(()=>{}); } }, 15000);
+setInterval(()=>{ if(!$("appView").classList.contains("hidden") && $("modal").classList.contains("hidden")) { loadTeams().catch(()=>{}); } }, 15000);
 </script>
 </body>
 </html>
