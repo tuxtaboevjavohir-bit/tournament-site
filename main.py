@@ -455,12 +455,18 @@ def page_admin():
     return page_file("admin.html")
 
 
-@app.get("/bg.jpg")
-def page_bg():
+PUBLIC_FILES = {"bg.jpg", "favicon.ico", "icon-180.png", "icon-512.png", "manifest.json"}
+
+
+@app.get("/{name}", include_in_schema=False)
+def public_file(name: str):
+    """Картинки и иконки сайта из корня репозитория."""
+    if name not in PUBLIC_FILES:
+        raise HTTPException(404, "Not Found")
     for folder in (BASE_DIR, STATIC_DIR):
-        if (folder / "bg.jpg").exists():
-            return FileResponse(folder / "bg.jpg", headers={"Cache-Control": "public, max-age=86400"})
-    raise HTTPException(404, "Нет файла bg.jpg")
+        if (folder / name).exists():
+            return FileResponse(folder / name, headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(404, "Not Found")
 
 
 # ---------- публичное API ----------
