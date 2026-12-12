@@ -48,10 +48,6 @@ TG_SECRET = hmac.new(TG_TOKEN.encode(), b"turnir-webhook", hashlib.sha256).hexdi
 
 MAX_CHECK_BYTES = 8 * 1024 * 1024
 ALLOWED_EXT = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-    "image/heic": ".heic",
     "application/pdf": ".pdf",
 }
 ACTIVE = ("pending", "confirmed")
@@ -517,14 +513,15 @@ async def api_register(
 
     # чек
     ctype = (check.content_type or "").lower()
-    ext = ALLOWED_EXT.get(ctype)
-    if not ext:
-        raise HTTPException(400, "Чек должен быть фото (JPG, PNG, WEBP, HEIC) или PDF")
+    fname_in = (check.filename or "").lower()
+    if ctype not in ALLOWED_EXT and not fname_in.endswith(".pdf"):
+        raise HTTPException(400, "Чек нужен только в формате PDF (из Kaspi: «Поделиться» → «PDF»)")
+    ext = ".pdf"
     data = await check.read(MAX_CHECK_BYTES + 1)
     if len(data) > MAX_CHECK_BYTES:
         raise HTTPException(400, "Файл чека больше 8 МБ")
-    if len(data) < 200:
-        raise HTTPException(400, "Файл чека пустой")
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(400, "Это не PDF-файл. Загрузите чек в формате PDF из Kaspi")
 
     conn = connect()
     try:

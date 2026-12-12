@@ -171,8 +171,8 @@
         <button class="btn ghost" style="margin-top:10px;padding:8px 14px" id="copyBtn">Скопировать номер</button>
       </div>
       <label class="file" id="fileBox">
-        <input type="file" id="checkFile" accept="image/*,application/pdf">
-        <div id="fileText">📎 Загрузите чек об оплате<br><small>фото, скриншот или PDF из Kaspi</small></div>
+        <input type="file" id="checkFile" accept="application/pdf,.pdf">
+        <div id="fileText">📄 Загрузите чек в формате PDF<br><small>в Kaspi откройте перевод → «Поделиться» → PDF</small></div>
       </label>
       <div class="note">Каждый чек проверяется по поступлениям в Kaspi. Заявки с поддельными чеками отклоняются.</div>
       <div class="err" id="err2"></div>
@@ -271,7 +271,7 @@ async function load(){
   if(closed) $("formCard").classList.add("hidden");
 
   $("paySum").textContent = money(s.price);
-  $("payPhone").textContent = s.kaspi_phone || "номер не указан";
+  $("payPhone").textContent = s.kaspi_phone || "номер скоро появится";
   $("payName").textContent = s.kaspi_name ? "Получатель: " + s.kaspi_name : "";
 
   // призы
@@ -373,6 +373,11 @@ $("copyBtn").onclick = async () => {
 };
 $("checkFile").onchange = () => {
   const f = $("checkFile").files[0];
+  if(f && !/\.pdf$/i.test(f.name) && f.type !== "application/pdf"){
+    $("checkFile").value = ""; $("fileBox").classList.remove("has");
+    $("fileText").innerHTML = "📄 Загрузите чек в формате PDF<br><small>в Kaspi откройте перевод → «Поделиться» → PDF</small>";
+    return showErr("err2", "Чек нужен только в формате PDF. Фото и скриншоты не принимаются");
+  }
   if(f){ $("fileBox").classList.add("has"); $("fileText").innerHTML = "✅ " + esc(f.name) + "<br><small>нажмите, чтобы заменить</small>"; showErr("err2",""); }
 };
 $("submitBtn").onclick = async () => {
@@ -381,7 +386,8 @@ $("submitBtn").onclick = async () => {
   if(t.err){ showStep(1); return showErr("err1", t.err); }
   const f = $("checkFile").files[0];
   if(!f) return showErr("err2", "Загрузите чек об оплате");
-  if(f.size > 8*1024*1024) return showErr("err2", "Файл больше 8 МБ, сделайте скриншот поменьше");
+  if(!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") return showErr("err2", "Чек нужен только в формате PDF");
+  if(f.size > 8*1024*1024) return showErr("err2", "Файл больше 8 МБ");
   const fd = new FormData();
   fd.append("team_name", t.team); fd.append("contact", t.contact);
   fd.append("players", JSON.stringify(t.players));
