@@ -71,6 +71,7 @@ DEFAULT_SETTINGS = {
     "support_telegram": "",
     "whatsapp_checks": "",
     "host_name": "",
+    "start_at": "2026-12-19T21:00",
     "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
     "host_tiktok": "",
     "price": "2000",

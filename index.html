@@ -49,6 +49,17 @@
   .cta:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
   .freeline{margin-top:12px;color:var(--muted);font-size:14px}
 
+  /* ===== обратный отсчёт ===== */
+  .cd{position:relative;margin:22px auto 0;max-width:420px}
+  .cd .h{color:#cfd4e0;font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+  .cd .boxes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .cd .b{background:rgba(11,13,18,.75);border:1px solid rgba(245,197,24,.4);border-radius:14px;padding:10px 4px}
+  .cd .n{font-size:34px;font-weight:900;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+  .cd .l{color:var(--muted);font-size:12px;margin-top:6px}
+  .cd .live{display:inline-block;background:rgba(255,90,95,.15);border:1px solid rgba(255,90,95,.5);color:#ffb3b5;
+        border-radius:99px;padding:10px 20px;font-weight:900;font-size:18px}
+  @media(max-width:420px){ .cd .n{font-size:28px} }
+
   /* ===== ведущий ===== */
   .host{display:flex;align-items:center;gap:16px;background:rgba(20,24,34,.88);border:1px solid rgba(245,197,24,.35);
         border-radius:18px;padding:16px;margin:4px 0 16px}
@@ -175,6 +186,16 @@
     <div class="pre">Турнир от клана</div>
     <h1 id="clan">QARA QYRAN</h1>
     <p class="sub" id="sub"></p>
+    <div class="cd hidden" id="cd">
+      <div class="h">⏳ До начала турнира</div>
+      <div class="boxes" id="cdBoxes">
+        <div class="b"><div class="n" id="cdD">0</div><div class="l">дней</div></div>
+        <div class="b"><div class="n" id="cdH">00</div><div class="l">часов</div></div>
+        <div class="b"><div class="n" id="cdM">00</div><div class="l">минут</div></div>
+        <div class="b"><div class="n" id="cdS">00</div><div class="l">секунд</div></div>
+      </div>
+      <div class="live hidden" id="cdLive">🔴 Турнир начался!</div>
+    </div>
     <button class="cta" id="joinBtn">Участвовать</button>
     <div class="freeline" id="freeLine"></div>
   </header>
@@ -346,9 +367,35 @@ async function load(){
 
   renderHost(s);
   renderSched(s);
+  setCountdown(s.start_at);
   renderTeams();
   renderSupport(s);
   if(!$("players").children.length) buildPlayers(+s.team_size || 4);
+}
+
+let cdTarget = null, cdTimer = null;
+function setCountdown(v){
+  const m = String(v || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if(!m){ $("cd").classList.add("hidden"); cdTarget = null; return; }
+  // время указано по Казахстану (UTC+5)
+  cdTarget = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4]-5, +m[5]);
+  $("cd").classList.remove("hidden");
+  tickCountdown();
+  if(!cdTimer) cdTimer = setInterval(tickCountdown, 1000);
+}
+function tickCountdown(){
+  if(cdTarget === null) return;
+  let left = Math.max(0, Math.floor((cdTarget - Date.now()) / 1000));
+  const done = left <= 0;
+  $("cdBoxes").classList.toggle("hidden", done);
+  $("cdLive").classList.toggle("hidden", !done);
+  document.querySelector("#cd .h").classList.toggle("hidden", done);
+  if(done) return;
+  const d = Math.floor(left / 86400); left %= 86400;
+  const h = Math.floor(left / 3600); left %= 3600;
+  const mi = Math.floor(left / 60), se = left % 60;
+  const p2 = n => String(n).padStart(2, "0");
+  $("cdD").textContent = d; $("cdH").textContent = p2(h); $("cdM").textContent = p2(mi); $("cdS").textContent = p2(se);
 }
 
 function renderSched(s){
