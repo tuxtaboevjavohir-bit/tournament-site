@@ -87,6 +87,7 @@
 
     <!-- заявки -->
     <div id="tab-teams">
+      <div id="storageWarn" class="hidden" style="background:rgba(255,90,95,.15);border:1px solid rgba(255,90,95,.6);color:#ffd0d1;border-radius:12px;padding:12px 14px;margin:0 0 12px"></div>
       <div id="tgInfo" class="sub" style="margin:0 0 10px"></div>
       <div class="stats">
         <div><b id="sFree">–</b><span>свободно</span></div>
@@ -99,7 +100,8 @@
         <button data-f="pending">На проверке</button>
         <button data-f="confirmed">Подтверждённые</button>
         <button data-f="rejected">Отклонённые</button>
-        <a class="btn" href="/api/admin/export.csv" style="margin-left:auto">⬇ Скачать список (Excel)</a>
+        <button class="main" id="addTeamBtn" style="margin-left:auto">➕ Добавить команду вручную</button>
+        <a class="btn" href="/api/admin/export.csv">⬇ Скачать список (Excel)</a>
       </div>
       <div id="list"></div>
     </div>
@@ -202,6 +204,11 @@ document.querySelectorAll(".filters [data-f]").forEach(b => b.onclick = () => {
 async function loadTeams(){
   const d = await api("/api/admin/teams");
   teams = d.teams; slots = d.slots;
+  const sw = $("storageWarn");
+  sw.classList.toggle("hidden", d.storage === "ok");
+  sw.innerHTML = d.storage === "no_env"
+    ? "⚠️ <b>Данные не защищены!</b> Нет переменной <b>DATA_DIR=/data</b> в Railway. При следующем обновлении сайта все заявки пропадут. Добавь переменную и подключи Volume с путём /data."
+    : "⚠️ <b>Данные не защищены!</b> Volume (хранилище) с путём <b>/data</b> не подключён в Railway. При следующем обновлении сайта все заявки пропадут. Railway → правый клик по «веб» → Attach Volume → /data.";
   $("tgInfo").innerHTML = {
     ok: "🤖 Telegram-бот подключён: новые заявки с чеками приходят тебе в Telegram.",
     no_chat: "🤖 Бот почти готов: напиши ему /start, он пришлёт chat id. Впиши его в переменную TELEGRAM_CHAT_ID на Railway.",
@@ -255,6 +262,26 @@ function delTeam(id){
     <div class="acts"><button class="no" id="dlOk">Удалить</button><button onclick="closeModal()">Отмена</button></div>`);
   $("dlOk").onclick = async () => { closeModal(); try{ await api(`/api/admin/teams/${id}`,{method:"DELETE"}); await loadTeams(); }catch(e){ alertBox(e.message); } };
 }
+$("addTeamBtn").onclick = () => {
+  openModal(`<h3 style="margin-top:0">Добавить команду вручную</h3>
+    <div class="sub">Команда сразу станет подтверждённой и появится в «Участниках».</div>
+    <label>Название команды</label><input id="adName" placeholder="Например: QARA QYRAN">
+    <label>Контакт капитана</label><input id="adContact" placeholder="+7 777 123 45 67 или @zhokha">
+    <label>Номер слота (пусто — первый свободный)</label><input id="adSlot" inputmode="numeric" placeholder="например 1">
+    ${[1,2,3,4].map(i=>`<div class="grid2"><div><label>Игрок ${i}</label><input class="adNick" placeholder="ник"></div>
+      <div><label>ID</label><input class="adId" placeholder="если есть"></div></div>`).join("")}
+    <div class="msg" id="adMsg"></div>
+    <div class="acts"><button class="main" id="adOk">Добавить</button><button onclick="closeModal()">Отмена</button></div>`);
+  $("adOk").onclick = async () => {
+    const ids = [...document.querySelectorAll(".adId")];
+    const players = [...document.querySelectorAll(".adNick")].map((el,i)=>({nick:el.value.trim(), game_id:ids[i].value.trim()})).filter(p=>p.nick);
+    try{
+      const r = await api("/api/admin/teams",{method:"POST",json:{team_name:$("adName").value, contact:$("adContact").value, slot:$("adSlot").value.trim(), players, status:"confirmed"}});
+      closeModal(); await loadTeams(); alertBox(`Команда добавлена в слот №${r.slot}`);
+    }catch(e){ msg("adMsg", e.message, false); }
+  };
+};
+
 function editTeam(id){
   const t = teams.find(x=>x.id===id);
   openModal(`<h3 style="margin-top:0">Изменить команду</h3>

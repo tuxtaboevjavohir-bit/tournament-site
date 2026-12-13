@@ -755,6 +755,7 @@ def admin_teams(request: Request):
         "teams": [team_row(r, admin=True) for r in rows],
         "slots": int_setting(s, "slots"),
         "tg": "ok" if (TG_TOKEN and TG_CHAT_ID) else ("no_chat" if TG_TOKEN else "off"),
+        "storage": storage_status(),
     }
 
 
@@ -765,6 +766,83 @@ async def admin_set_status(tid: int, request: Request, background_tasks: Backgro
     change_status(tid, body.get("status"), str(body.get("note", ""))[:200])
     background_tasks.add_task(tg_refresh, tid)
     return {"ok": True}
+
+
+def storage_status():
+    """ok — данные на постоянном диске (Volume); иначе пропадут при обновлении сайта."""
+    if not os.environ.get("DATA_DIR"):
+        return "no_env"
+    try:
+        if os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID"):
+            if not os.path.ismount(DATA_DIR):
+                return "no_volume"
+    except OSError:
+        pass
+    return "ok"
+
+
+@app.post("/api/admin/teams")
+async def admin_add_team(request: Request):
+    """Добавить команду вручную (например, восстановить после потери данных)."""
+    require_admin(request)
+    body = await request.json()
+    team_name = " ".join(str(body.get("team_name", "")).split())[:40]
+    contact = " ".join(str(body.get("contact", "")).split())[:80] or "—"
+    plist = body.get("players")
+    status = body.get("status", "confirmed")
+    if status not in ("pending", "confirmed"):
+        status = "confirmed"
+    if len(team_name) < 2 or not isinstance(plist, list):
+        raise HTTPException(400, "Укажите название команды и игроков")
+    clean = []
+    for p in plist:
+        nick = " ".join(str((p or {}).get("nick", "")).split())[:40]
+        if nick:
+            clean.append({"nick": nick, "game_id": " ".join(str((p or {}).get("game_id", "")).split())[:40]})
+    if not clean:
+        raise HTTPException(400, "Укажите хотя бы одного игрока")
+    want_slot = body.get("slot")
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        s = get_settings(conn)
+        slots = int_setting(s, "slots")
+        taken = conn.execute("SELECT COUNT(*) FROM teams WHERE status IN ('pending','confirmed')").fetchone()[0]
+        if taken >= slots:
+            raise HTTPException(409, "Свободных слотов нет")
+        for r in conn.execute("SELECT team_name FROM teams WHERE status IN ('pending','confirmed')"):
+            if norm(r["team_name"]) == norm(team_name):
+                raise HTTPException(409, "Команда с таким названием уже есть")
+        slot_no = None
+        if status == "confirmed":
+            used = {r[0] for r in conn.execute(
+                "SELECT slot_no FROM teams WHERE status='confirmed' AND slot_no IS NOT NULL")}
+            try:
+                want = int(want_slot) if want_slot not in (None, "") else None
+            except (TypeError, ValueError):
+                want = None
+            if want is not None:
+                if not 1 <= want <= slots:
+                    raise HTTPException(400, f"Номер слота должен быть от 1 до {slots}")
+                if want in used:
+                    raise HTTPException(409, f"Слот №{want} уже занят")
+                slot_no = want
+            else:
+                slot_no = free_slot_no(conn)
+        code = secrets.token_hex(4).upper()
+        conn.execute(
+            "INSERT INTO teams(code, team_name, contact, players, status, note, created_at, slot_no)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (code, team_name, contact, json.dumps(clean, ensure_ascii=False), status,
+             "добавлена вручную", int(time.time()), slot_no),
+        )
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+    return {"ok": True, "code": code, "slot": slot_no}
 
 
 @app.put("/api/admin/teams/{tid}")
