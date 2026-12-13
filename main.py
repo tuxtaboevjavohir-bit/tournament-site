@@ -108,6 +108,39 @@ def db():
         conn.close()
 
 
+# Команды, которые нужно восстановить после потери данных 12.12.
+# Каждая добавляется только один раз (отметка restored_<код> в настройках).
+RESTORE_TEAMS = [
+    {"code": "FA20A73F", "team_name": "TRX TEAM", "contact": "@vveenneerraa0720",
+     "players": ["TRX T W I Z", "TRXMOOKKI44", "TRXNURZHAN7", "TRXWINX"]},
+    {"code": "72AFA9AF", "team_name": "SF TEAM", "contact": "@vveenneerraa0720",
+     "players": ["SF ÇHÂRLIĘ", "SF XANTARES", "SF M1xdyn", "SFēAsumaW"]},
+    {"code": "54873B6A", "team_name": "DESTRUCTION", "contact": "@inosya",
+     "players": ["destYUMI", "destPLAYECHKA", "destSARYKYZ", "destDIŁEMMA"]},
+    {"code": "DAD095DC", "team_name": "DEST PRIME", "contact": "@inosya",
+     "players": ["dmsINOSYA", "dmsBU1RA", "dmsNEEX", "destABASHēXAN"]},
+]
+
+
+def restore_teams(c):
+    for t in RESTORE_TEAMS:
+        flag = "restored_" + t["code"]
+        if c.execute("SELECT 1 FROM settings WHERE key=?", (flag,)).fetchone():
+            continue
+        exists = c.execute("SELECT 1 FROM teams WHERE code=?", (t["code"],)).fetchone() or any(
+            " ".join(r["team_name"].split()).lower() == t["team_name"].lower()
+            for r in c.execute("SELECT team_name FROM teams WHERE status IN ('pending','confirmed')"))
+        if not exists:
+            players = json.dumps([{"nick": n, "game_id": ""} for n in t["players"]], ensure_ascii=False)
+            c.execute(
+                "INSERT INTO teams(code, team_name, contact, players, status, note, created_at, slot_no)"
+                " VALUES(?,?,?,?, 'confirmed', 'восстановлена после сбоя', ?, ?)",
+                (t["code"], t["team_name"], t["contact"], players, int(time.time()),
+                 t.get("slot") or free_slot_no(c)),
+            )
+        c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, '1')", (flag,))
+
+
 def free_slot_no(c):
     """Наименьший свободный номер слота среди подтверждённых команд (1, 2, 3…)."""
     used = {r[0] for r in c.execute(
@@ -159,6 +192,7 @@ def init_db():
         for r in c.execute("SELECT id FROM teams WHERE status='confirmed' AND slot_no IS NULL"
                            " ORDER BY created_at").fetchall():
             c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
+        restore_teams(c)
 
 
 init_db()
