@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Админка турнира</title>
@@ -120,6 +121,7 @@
           <div><label>Цена слота, ₸</label><input id="f_price" inputmode="numeric"></div>
           <div><label>Количество слотов</label><input id="f_slots" inputmode="numeric"></div>
           <div><label>Игроков в команде</label><input id="f_team_size" inputmode="numeric"></div>
+          <div><label>Резерв: слоты, которые занимаются последними</label><input id="f_reserved_slots" placeholder="1,2,3"></div>
         </div>
 
         <h3>Оплата Kaspi</h3>
@@ -163,7 +165,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ["start_at","maps","host_name","host_tiktok","whatsapp_checks","clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
+const FIELDS = ["reserved_slots","start_at","maps","host_name","host_tiktok","whatsapp_checks","clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
 const LAB = {pending:"На проверке", confirmed:"Подтверждена", rejected:"Отклонена"};
 let teams = [], slots = 20, price = 2000, filter = "all";
 
@@ -287,13 +289,14 @@ function editTeam(id){
   openModal(`<h3 style="margin-top:0">Изменить команду</h3>
     <label>Название</label><input id="edName" value="${esc(t.team_name)}">
     <label>Контакт</label><input id="edContact" value="${esc(t.contact)}">
+    ${t.status==="confirmed" ? `<label>Номер слота (если занят — команды поменяются местами)</label><input id="edSlot" inputmode="numeric" value="${t.slot||""}">` : ""}
     ${t.players.map((p,i)=>`<div class="grid2"><div><label>Игрок ${i+1}</label><input class="edNick" value="${esc(p.nick)}"></div>
       <div><label>ID</label><input class="edId" value="${esc(p.game_id)}"></div></div>`).join("")}
     <div class="acts"><button class="main" id="edOk">Сохранить</button><button onclick="closeModal()">Отмена</button></div>`);
   $("edOk").onclick = async () => {
     const ids = [...document.querySelectorAll(".edId")];
     const players = [...document.querySelectorAll(".edNick")].map((el,i)=>({nick:el.value, game_id:ids[i].value}));
-    try{ await api(`/api/admin/teams/${id}`,{method:"PUT",json:{team_name:$("edName").value, contact:$("edContact").value, players}}); closeModal(); await loadTeams(); }
+    try{ await api(`/api/admin/teams/${id}`,{method:"PUT",json:{team_name:$("edName").value, contact:$("edContact").value, players, slot: $("edSlot") ? $("edSlot").value.trim() : ""}}); closeModal(); await loadTeams(); }
     catch(e){ alertBox(e.message); }
   };
 }

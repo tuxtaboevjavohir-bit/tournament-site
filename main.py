@@ -72,6 +72,7 @@ DEFAULT_SETTINGS = {
     "whatsapp_checks": "",
     "host_name": "",
     "start_at": "2026-12-19T21:00",
+    "reserved_slots": "1,2,3",
     "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
     "host_tiktok": "",
     "price": "2000",
@@ -141,14 +142,47 @@ def restore_teams(c):
         c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, '1')", (flag,))
 
 
+def reserved_slots(c):
+    """Слоты, которые остаются свободными и занимаются в последнюю очередь (настройка «1,2,3»)."""
+    row = c.execute("SELECT value FROM settings WHERE key='reserved_slots'").fetchone()
+    out = set()
+    for part in str(row[0] if row else "").replace(" ", "").split(","):
+        if part.isdigit():
+            out.add(int(part))
+    return out
+
+
 def free_slot_no(c):
-    """Наименьший свободный номер слота среди подтверждённых команд (1, 2, 3…)."""
+    """Свободный номер слота: сначала обычные по порядку, зарезервированные (1–3) — в последнюю очередь."""
     used = {r[0] for r in c.execute(
         "SELECT slot_no FROM teams WHERE status='confirmed' AND slot_no IS NOT NULL")}
-    n = 1
+    row = c.execute("SELECT value FROM settings WHERE key='slots'").fetchone()
+    try:
+        total = int(row[0]) if row else 20
+    except ValueError:
+        total = 20
+    reserved = reserved_slots(c)
+    for n in range(1, total + 1):
+        if n not in used and n not in reserved:
+            return n
+    for n in sorted(reserved):
+        if 1 <= n <= total and n not in used:
+            return n
+    n = total + 1
     while n in used:
         n += 1
     return n
+
+
+def shift_off_reserved(c):
+    """Один раз: переставить подтверждённые команды из слотов 1–3 вниз (4, 5, 6…), порядок сохраняется."""
+    if c.execute("SELECT 1 FROM settings WHERE key='shift_reserved_done'").fetchone():
+        return
+    rows = c.execute("SELECT id FROM teams WHERE status='confirmed' ORDER BY slot_no IS NULL, slot_no, created_at").fetchall()
+    c.execute("UPDATE teams SET slot_no=NULL WHERE status='confirmed'")
+    for r in rows:
+        c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('shift_reserved_done', '1')")
 
 
 def init_db():
@@ -193,6 +227,7 @@ def init_db():
                            " ORDER BY created_at").fetchall():
             c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
         restore_teams(c)
+        shift_off_reserved(c)
 
 
 init_db()
@@ -895,13 +930,29 @@ async def admin_edit_team(tid: int, request: Request):
         }
         for p in plist
     ]
+    new_slot = body.get("slot")
     with db() as c:
-        cur = c.execute(
+        r = c.execute("SELECT status, slot_no FROM teams WHERE id=?", (tid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "Нет такой заявки")
+        if new_slot not in (None, "") and r["status"] == "confirmed":
+            try:
+                ns = int(new_slot)
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Номер слота должен быть числом")
+            total = int_setting(get_settings(c), "slots")
+            if not 1 <= ns <= total:
+                raise HTTPException(400, f"Номер слота должен быть от 1 до {total}")
+            if ns != r["slot_no"]:
+                other = c.execute("SELECT id FROM teams WHERE status='confirmed' AND slot_no=? AND id!=?",
+                                  (ns, tid)).fetchone()
+                if other:  # меняем команды местами
+                    c.execute("UPDATE teams SET slot_no=? WHERE id=?", (r["slot_no"], other["id"]))
+                c.execute("UPDATE teams SET slot_no=? WHERE id=?", (ns, tid))
+        c.execute(
             "UPDATE teams SET team_name=?, contact=?, players=? WHERE id=?",
             (team_name, contact, json.dumps(clean, ensure_ascii=False), tid),
         )
-    if cur.rowcount == 0:
-        raise HTTPException(404, "Нет такой заявки")
     return {"ok": True}
 
 
