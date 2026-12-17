@@ -73,6 +73,7 @@ DEFAULT_SETTINGS = {
     "host_name": "",
     "start_at": "2026-12-19T21:00",
     "reserved_slots": "1,2,3",
+    "tg_channels": "https://t.me/pubgmkaz\nhttps://t.me/kulimdewi",
     "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
     "host_tiktok": "",
     "price": "2000",
