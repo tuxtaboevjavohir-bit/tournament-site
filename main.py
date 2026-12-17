@@ -73,7 +73,8 @@ DEFAULT_SETTINGS = {
     "host_name": "",
     "start_at": "2026-12-19T21:00",
     "reserved_slots": "1,2,3",
-    "tg_channels": "https://t.me/pubgmkaz\nhttps://t.me/kulimdewi",
+    "tg_channels": "https://t.me/pubgmkaz",
+    "tg_admins": "https://t.me/kulimdewi",
     "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
     "host_tiktok": "",
     "price": "2000",
@@ -217,6 +218,9 @@ def init_db():
             c.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
         # дата турнира: старое значение без времени заменяем на дату со временем
         c.execute("UPDATE settings SET value='19 декабря, 21:00' WHERE key='date' AND value IN ('', '19.12.2026')")
+        # @kulimdewi — админ, а не канал: убираем его из списка каналов (старое значение по умолчанию)
+        c.execute("UPDATE settings SET value='https://t.me/pubgmkaz' WHERE key='tg_channels'"
+                  " AND value='https://t.me/pubgmkaz\nhttps://t.me/kulimdewi'")
         cols = {r["name"] for r in c.execute("PRAGMA table_info(teams)")}
         if "tg_msg_id" not in cols:
             c.execute("ALTER TABLE teams ADD COLUMN tg_msg_id INTEGER")

@@ -139,9 +139,13 @@
           <div><label>⭐ MVP всех карт</label><input id="f_prize_mvp" inputmode="numeric" placeholder="12000"></div>
         </div>
 
-        <h3>Telegram-каналы на главной</h3>
-        <label>Каждый канал с новой строки (ссылка t.me/… или @ник)</label>
-        <textarea id="f_tg_channels" style="min-height:80px" placeholder="https://t.me/pubgmkaz&#10;https://t.me/kulimdewi"></textarea>
+        <h3>Telegram на главной</h3>
+        <div class="grid2">
+          <div><label>Каналы (кнопка «Подписаться»), каждый с новой строки</label>
+            <textarea id="f_tg_channels" style="min-height:80px" placeholder="https://t.me/pubgmkaz"></textarea></div>
+          <div><label>Админы (кнопка «Написать»), каждый с новой строки</label>
+            <textarea id="f_tg_admins" style="min-height:80px" placeholder="https://t.me/kulimdewi"></textarea></div>
+        </div>
 
         <h3>Карты</h3>
         <label>Каждая карта с новой строки, по порядку</label>
@@ -169,7 +173,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ["tg_channels","reserved_slots","start_at","maps","host_name","host_tiktok","whatsapp_checks","clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
+const FIELDS = ["tg_admins","tg_channels","reserved_slots","start_at","maps","host_name","host_tiktok","whatsapp_checks","clan","game","date","price","slots","team_size","open","kaspi_phone","kaspi_name","prize_1","prize_2","prize_3","prize_mvp","support_phone","support_telegram"];
 const LAB = {pending:"На проверке", confirmed:"Подтверждена", rejected:"Отклонена"};
 let teams = [], slots = 20, price = 2000, filter = "all";
 
