@@ -72,7 +72,7 @@ DEFAULT_SETTINGS = {
     "whatsapp_checks": "",
     "host_name": "",
     "start_at": "2026-12-19T21:00",
-    "reserved_slots": "1,2,3",
+    "reserved_slots": "1,2",
     "tg_channels": "https://t.me/pubgmkaz",
     "tg_admins": "https://t.me/kulimdewi",
     "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
@@ -187,6 +187,23 @@ def shift_off_reserved(c):
     c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('shift_reserved_done', '1')")
 
 
+def shift_to_reserve_two(c):
+    """Один раз (18.12): резерв только слоты 1 и 2, команды поднимаются вверх и начинаются с №3.
+    Команды, которые ты сам поставил в слоты 1–2, остаются на месте. Порядок остальных сохраняется."""
+    if c.execute("SELECT 1 FROM settings WHERE key='shift_reserve2_done'").fetchone():
+        return
+    c.execute("UPDATE settings SET value='1,2' WHERE key='reserved_slots'")
+    keep = reserved_slots(c)
+    rows = c.execute("SELECT id, slot_no FROM teams WHERE status='confirmed'"
+                     " ORDER BY slot_no IS NULL, slot_no, created_at").fetchall()
+    movable = [r for r in rows if r["slot_no"] not in keep]
+    for r in movable:
+        c.execute("UPDATE teams SET slot_no=NULL WHERE id=?", (r["id"],))
+    for r in movable:
+        c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('shift_reserve2_done', '1')")
+
+
 def init_db():
     with db() as c:
         c.executescript(
@@ -233,6 +250,7 @@ def init_db():
             c.execute("UPDATE teams SET slot_no=? WHERE id=?", (free_slot_no(c), r["id"]))
         restore_teams(c)
         shift_off_reserved(c)
+        shift_to_reserve_two(c)
 
 
 init_db()
