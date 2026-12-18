@@ -75,7 +75,7 @@ DEFAULT_SETTINGS = {
     "reserved_slots": "1,2",
     "tg_channels": "https://t.me/pubgmkaz",
     "tg_admins": "https://t.me/kulimdewi",
-    "maps": "Эрангель\nРондо\nМирамар\nЭрангель",
+    "maps": "Эрангель\nМирамар\nЭрангель\nРондо",
     "host_tiktok": "",
     "price": "2000",
     "slots": "20",
@@ -238,6 +238,9 @@ def init_db():
         # @kulimdewi — админ, а не канал: убираем его из списка каналов (старое значение по умолчанию)
         c.execute("UPDATE settings SET value='https://t.me/pubgmkaz' WHERE key='tg_channels'"
                   " AND value='https://t.me/pubgmkaz\nhttps://t.me/kulimdewi'")
+        # новый порядок карт (18.12): Эрангель, Мирамар, Эрангель, Рондо — если стоял прежний порядок
+        c.execute("UPDATE settings SET value=? WHERE key='maps' AND value=?",
+                  ("Эрангель\nМирамар\nЭрангель\nРондо", "Эрангель\nРондо\nМирамар\nЭрангель"))
         cols = {r["name"] for r in c.execute("PRAGMA table_info(teams)")}
         if "tg_msg_id" not in cols:
             c.execute("ALTER TABLE teams ADD COLUMN tg_msg_id INTEGER")
