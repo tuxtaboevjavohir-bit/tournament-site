@@ -101,7 +101,8 @@
         <button data-f="pending">На проверке</button>
         <button data-f="confirmed">Подтверждённые</button>
         <button data-f="rejected">Отклонённые</button>
-        <button class="main" id="addTeamBtn" style="margin-left:auto">➕ Добавить команду вручную</button>
+        <button id="captainsBtn" style="margin-left:auto">📋 Капитаны</button>
+        <button class="main" id="addTeamBtn">➕ Добавить команду вручную</button>
         <a class="btn" href="/api/admin/export.csv">⬇ Скачать список (Excel)</a>
       </div>
       <div id="list"></div>
@@ -272,6 +273,36 @@ function delTeam(id){
     <div class="acts"><button class="no" id="dlOk">Удалить</button><button onclick="closeModal()">Отмена</button></div>`);
   $("dlOk").onclick = async () => { closeModal(); try{ await api(`/api/admin/teams/${id}`,{method:"DELETE"}); await loadTeams(); }catch(e){ alertBox(e.message); } };
 }
+function contactLink(c){
+  const t = String(c||"").trim();
+  const digits = t.replace(/[^0-9]/g,"");
+  if(/^@?[A-Za-z][A-Za-z0-9_]{3,}$/.test(t)) return `<a href="https://t.me/${encodeURIComponent(t.replace("@",""))}" target="_blank">${esc(t)}</a>`;
+  if(digits.length >= 10){ const n = digits.length===11 && digits[0]==="8" ? "7"+digits.slice(1) : digits;
+    return `<a href="https://wa.me/${n}" target="_blank">${esc(t)} (WhatsApp)</a>`; }
+  return esc(t);
+}
+
+$("captainsBtn").onclick = () => {
+  const list = teams.filter(t => t.status !== "rejected")
+    .sort((a,b) => (a.status==="confirmed"?0:1)-(b.status==="confirmed"?0:1) || (a.slot||999)-(b.slot||999) || a.created_at-b.created_at);
+  const lines = list.map(t => `${t.slot ? "Слот №"+t.slot : "На проверке"} — ${t.team_name} — ${t.contact}`);
+  const text = lines.join("\n");
+  openModal(`<h3 style="margin-top:0">Капитаны команд (${list.length})</h3>
+    <div class="sub">Подтверждённые по номеру слота, затем заявки на проверке. Отклонённые не показаны.</div>
+    <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px">
+      ${list.map(t => `<tr style="border-top:1px solid var(--line)">
+        <td style="padding:7px 4px;color:var(--accent);white-space:nowrap">${t.slot ? "№"+t.slot : "⏳"}</td>
+        <td style="padding:7px 4px"><b>${esc(t.team_name)}</b></td>
+        <td style="padding:7px 4px">${contactLink(t.contact)}</td></tr>`).join("")}
+    </table>
+    <textarea id="capText" style="margin-top:12px;min-height:120px" readonly>${esc(text)}</textarea>
+    <div class="acts"><button class="main" id="capCopy">📋 Скопировать список</button><button onclick="closeModal()">Закрыть</button></div>`);
+  $("capCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText(text); $("capCopy").textContent = "Скопировано ✓"; }
+    catch(e){ $("capText").select(); document.execCommand("copy"); $("capCopy").textContent = "Скопировано ✓"; }
+  };
+};
+
 $("addTeamBtn").onclick = () => {
   openModal(`<h3 style="margin-top:0">Добавить команду вручную</h3>
     <div class="sub">Команда сразу станет подтверждённой и появится в «Участниках».</div>
